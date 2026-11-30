@@ -5,7 +5,7 @@ import { computeJobContext, isSalesOwnerOfJob, isSalesHodOfJob, getShipmentRemar
 import { computeSectionLocks } from "./utils/sectionLocks";
 import { computeCanApprove } from "./utils/canApprove";
 import { mapJobToFormValues, partitionDocuments } from "./utils/formMapper";
-import { normalizeBoolean } from "./utils/formUtils";
+import { isCnfInvolved, normalizeBoolean } from "./utils/formUtils";
 import { buildCommonPayload } from "./utils/payloadBuilders";
 import { validateApprovalAction } from "./utils/approvalValidations";
 import { isWithinUploadLimit } from "./utils/fileSizeLimit";
@@ -594,7 +594,7 @@ const Approval = () => {
         const jobType = data?.job_type?.toUpperCase();
         const roles = computeUserRoles(user);
         const cnfWithoutTransport = (jobType === "LINER" || jobType === "FORWARDING")
-          && !normalizeBoolean(data?.transportation) && roles.isCNF && !roles.isCS && !roles.isAdmin;
+          && !isCnfInvolved(data) && roles.isCNF && !roles.isCS && !roles.isAdmin;
         const routeLikeDashboard = (jobType === "LINER" && roles.isCS) || cnfWithoutTransport || isCrossTradeJob(data);
         const earlyRoute = salesReverifyPath(data, user)
           || (routeLikeDashboard ? resolveApprovalRoute(data, user) : null);
@@ -1690,7 +1690,8 @@ const Approval = () => {
                         </Col>
                       </>
                     )}
-                    {!isLiner && (isMasterMode || hblFlag) && (
+                    {/* Forwarding: HBL always shown, ticked by Sales or not */}
+                    {!isLiner && (isMasterMode || hblFlag || isForwarding) && (
                       <Col xs={24} md={8}>
                         <Form.Item className={Styles.formLabel} label={hblLabel}>
                           <DocUploadField label={hblLabel} files={hblFiles} setFiles={setHblFiles} color="blue" onPreview={openPreview} salesInputId={id} category="financial" docType="HBL" disabled={true} user={user} isAdmin={isAdmin} isMasterMode={isMasterMode} />

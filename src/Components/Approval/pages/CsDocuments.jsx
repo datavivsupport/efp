@@ -23,7 +23,7 @@ import { isCsDocumentsSubmitted, isCrossTradeJob, getShipmentRemarks, isWorkflow
 import { confirmAction, confirmLeave } from "../utils/confirmAction";
 import { isWithinUploadLimit } from "../utils/fileSizeLimit";
 import { savedDocIdSet, usesDraftUploads } from "../utils/draftDocs";
-import { normalizeBoolean, yesWhereFilesExist } from "../utils/formUtils";
+import { isCnfInvolved, normalizeBoolean, yesWhereFilesExist } from "../utils/formUtils";
 import { buildTransportationRows } from "../utils/payloadBuilders";
 import { mapJobToFormValues, partitionDocuments } from "../utils/formMapper";
 import { getAdditionalDocs, isMandatoryDocDeleteLocked } from "../utils/additionalDocs";
@@ -258,7 +258,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
   const hideCnfFromCS = isCS && !isCnfDataVisibleToCS(initialJob);
   
   const transportationSelected = normalizeBoolean(initialJob?.transportation);
-  const hideCnfDetailsCard = hideCnfFromCS || (!transportationSelected && !isAdmin);
+  const hideCnfDetailsCard = hideCnfFromCS || (!isCnfInvolved(initialJob) && !isAdmin); // CNF card: whenever CNF is part of the job
  
   const lpoInvoiceDeleteLocked = isCsDocumentsSubmitted(initialJob);
  
@@ -435,6 +435,8 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
 
   const hblSelected = normalizeBoolean(initialJob?.hbl);
   const hcsSelected = normalizeBoolean(initialJob?.fac);
+  // Forwarding: HBL is always owed, whether or not the Sales Executive ticked it.
+  const hblOwed = hblSelected || isForwarding;
   const NOT_SELECTED_BY_SALES = "Not selected by Sales Executive.";
 
   useEffect(() => {
@@ -1008,8 +1010,9 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
                 <Row gutter={[16, 16]}>
                   <Col xs={24} md={12}><Form.Item label={<span>LPO {lpoRequired && <span style={{ color: "#ff4d4f" }}>*</span>}</span>} className={Styles.formLabel}><DocUploadField label="LPO" files={lpoFiles} setFiles={setLpoFiles} salesInputId={id} docType="LPO" category="financial" onPreview={openPreview} savedDocIds={savedDocIds} user={user} isAdmin={isAdmin} additionalFiles={getAdditionalDocs(lpoFiles)} showStatus disabled={!lpoRequired} deleteLocked={lpoInvoiceDeleteLocked} submittedAtStage={4} /></Form.Item></Col>
                   <Col xs={24} md={12}><Form.Item label={<span>INVOICE {invoiceRequired && <span style={{ color: "#ff4d4f" }}>*</span>}</span>} className={Styles.formLabel}><DocUploadField label="Invoice" files={invoiceFiles} setFiles={setInvoiceFiles} salesInputId={id} docType="Invoice" category="financial" onPreview={openPreview} savedDocIds={savedDocIds} user={user} isAdmin={isAdmin} additionalFiles={getAdditionalDocs(invoiceFiles)} showStatus disabled={!invoiceRequired} deleteLocked={lpoInvoiceDeleteLocked} submittedAtStage={4} /></Form.Item></Col>
-                  {/* Files uploaded before HBL was gated on the Sales selection stay visible (read-only) */}
-                  {(hblSelected || hblFiles.length > 0) && <Col xs={24} md={12}><Form.Item label={hblLabel} className={Styles.formLabel} extra={!hblSelected ? NOT_SELECTED_BY_SALES : null}><DocUploadField label={hblLabel} files={hblFiles} setFiles={setHblFiles} salesInputId={id} docType="HBL" category="financial" onPreview={openPreview} savedDocIds={savedDocIds} user={user} isAdmin={isAdmin} disabled={!hblSelected} /></Form.Item></Col>}
+                  {/* Forwarding: HBL is always shown and required, ticked by Sales or not.
+                      Elsewhere, files uploaded before HBL was gated on the Sales selection stay visible (read-only) */}
+                  {(hblOwed || hblFiles.length > 0) && <Col xs={24} md={12}><Form.Item label={<span>{hblLabel} {isForwarding && <span style={{ color: "#ff4d4f" }}>*</span>}</span>} className={Styles.formLabel} extra={!hblOwed ? NOT_SELECTED_BY_SALES : null}><DocUploadField label={hblLabel} files={hblFiles} setFiles={setHblFiles} salesInputId={id} docType="HBL" category="financial" onPreview={openPreview} savedDocIds={savedDocIds} user={user} isAdmin={isAdmin} disabled={!hblOwed} /></Form.Item></Col>}
                   {csHodRequired && <Col xs={24} md={12}><Form.Item label={<span>CS HOD <span style={{ color: "#ff4d4f" }}>*</span></span>} name="cs_hod" className={Styles.formLabel} rules={[{ required: true, message: "Required" }]}><Select placeholder="Select CS HOD" allowClear options={csHodOptions} showSearch optionFilterProp="label" optionRender={renderUserOption} labelRender={renderUserLabel(csHodOptions)} /></Form.Item></Col>}
                   <Col xs={24} md={12}><Form.Item label="HCS" className={Styles.formLabel}><DocUploadField label="HCS" files={hcsFiles} setFiles={setHcsFiles} salesInputId={id} docType="HCS" category="financial" onPreview={openPreview} savedDocIds={savedDocIds} user={user} isAdmin={isAdmin} /></Form.Item></Col>
                   <Col xs={24} md={12}><Form.Item label="Pre-Alert" className={Styles.formLabel}><DocUploadField label="Pre-Alert" files={preAlertFiles} setFiles={setPreAlertFiles} salesInputId={id} docType="PRE-ALERT" category="financial" onPreview={openPreview} savedDocIds={savedDocIds} user={user} isAdmin={isAdmin} /></Form.Item></Col>

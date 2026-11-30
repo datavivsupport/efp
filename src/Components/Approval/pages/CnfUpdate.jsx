@@ -25,7 +25,7 @@ import { isWithinUploadLimit } from "../utils/fileSizeLimit";
 import { savedDocIdSet } from "../utils/draftDocs";
 import { buildCommonPayload, buildTransportationRows } from "../utils/payloadBuilders";
 import { createRemark, canDeleteRemark } from "../utils/remarksUtils";
-import { normalizeBoolean, yesWhereFilesExist } from "../utils/formUtils";
+import { isCnfInvolved, normalizeBoolean, yesWhereFilesExist } from "../utils/formUtils";
 import { DocSlot, RequirementSwitch } from "../components/CrossTrade/CrossTradeDocuments";
 import RejectionReasonBox from "../components/Common/RejectionReasonBox";
 import UploadButtonWithLimit from "../components/Common/UploadButtonWithLimit";
@@ -251,7 +251,7 @@ const CnfUpdatePage = ({ jobData: initialJob, user }) => {
  
   // Liner / Forwarding: when Sales did not select Transportation, CNF has no role on the job — page is view-only
   // (matches the backend's forwarding_without_cnf rule)
-  const cnfNoRole = (isLiner || isForwarding) && !isAdmin && !normalizeBoolean(initialJob?.transportation);
+  const cnfNoRole = (isLiner || isForwarding) && !isAdmin && !isCnfInvolved(initialJob);
 
   // Forwarding: CNF sees only the services ticked at job creation (HBL, HCS, Documentation, Transportation).
   // Hidden with display:none so the saved value stays on the form; admins still see all four.

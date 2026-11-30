@@ -26,7 +26,7 @@ import CrossTradeDocuments, { Gate, DocSlot, RequirementSwitch } from "../compon
 import { isCrossTradeJob, getShipmentRemarks } from "../utils/jobContextUtils";
 import { confirmAction, confirmLeave } from "../utils/confirmAction";
 import { isWithinUploadLimit } from "../utils/fileSizeLimit";
-import { normalizeBoolean } from "../utils/formUtils";
+import { isCnfInvolved, normalizeBoolean } from "../utils/formUtils";
 import EquipmentTypeSelect from "../../SalesInput/EquipmentType";
 import CategorySelect from "../../SalesInput/Category";
 import Styles from "../Approval.module.css";
@@ -270,12 +270,12 @@ const CsHodApprovalPage = ({ jobData: initialJob, user }) => {
   const hblLabel = isCrossTrade ? "BL" : "HBL"; // Cross Trade calls the HBL "BL" (display only; doc_type stays "HBL")
   const isLiner = initialJob?.job_type === "LINER";
   const loadListLabel = isLiner ? "Customer Load List" : "Load List"; // Liner calls the CNF Load List "Customer Load List" (display only)
-  // No transportation → CNF has no part in the job, so its card would only be empty boxes.
+  // CNF not part of the job (isCnfInvolved) → its card would only be empty boxes.
   // Still shown if CNF content was filed anyway, so nothing real is hidden.
   const hasCnfContent =
     ["haulageCostFiles", "haulierNoteFiles", "loadListFiles", "edFiles"].some((k) => (docs?.[k] || []).length > 0) ||
     !!String(initialJob?.approval_details?.cnf_remarks || "").trim();
-  const showCnfDetails = !isCrossTrade && (normalizeBoolean(initialJob?.transportation) || hasCnfContent);
+  const showCnfDetails = !isCrossTrade && (isCnfInvolved(initialJob) || hasCnfContent);
   // Placement Details lists the transportation rows — same rule, kept if a row holds any data
   const hasPlacementContent = (initialJob?.transportation_rows || []).some((row) =>
     ["equipment_type", "no_of_containers", "category", "placement_time", "pickup_location", "special_remarks"]
