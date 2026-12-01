@@ -1196,7 +1196,8 @@ const CsUpdatePage = ({ jobData: initialJobData, user }) => {
           )}
 
           {/* ════════ BOTTOM BUTTONS ════════ */}
-          {!isMasterMode && !csViewOnly && ((!canApprove && !isSalesSectionLocked) || jobData?.is_cs_updated) && (
+          {/* Forwarding job closed (Sales HOD rejected / Sales Executive closed it): view only, no Save / Cancel */}
+          {!isMasterMode && !csViewOnly && !(isForwarding && !_userIsAdmin && isTerminal) && ((!canApprove && !isSalesSectionLocked) || jobData?.is_cs_updated) && (
             <div style={{ display: "flex", justifyContent: "center", gap: 16, flexWrap: "wrap", width: "100%", marginTop: "24px", paddingBottom: "40px" }}>
               <Button htmlType="submit" size="large" icon={<Icon icon="mdi:content-save-outline" />} loading={loading} disabled={isDocumentUploading || loading} style={{ borderRadius: 8, height: 48, padding: "0 40px", fontSize: 16, fontWeight: '600' }}>
                 Save

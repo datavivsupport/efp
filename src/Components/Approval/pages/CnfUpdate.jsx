@@ -251,7 +251,9 @@ const CnfUpdatePage = ({ jobData: initialJob, user }) => {
  
   // Liner / Forwarding: when Sales did not select Transportation, CNF has no role on the job — page is view-only
   // (matches the backend's forwarding_without_cnf rule)
-  const cnfNoRole = (isLiner || isForwarding) && !isAdmin && !isCnfInvolved(initialJob);
+  // Forwarding job closed (Sales HOD rejected / Sales Executive closed it): view only, no buttons at all
+  const forwardingClosed = isForwarding && !isAdmin && initialJob?.status === "REJECTED-CLOSED";
+  const cnfNoRole = ((isLiner || isForwarding) && !isAdmin && !isCnfInvolved(initialJob)) || forwardingClosed;
 
   // Forwarding: CNF sees only the services ticked at job creation (HBL, HCS, Documentation, Transportation).
   // Hidden with display:none so the saved value stays on the form; admins still see all four.
@@ -1104,7 +1106,7 @@ const CnfUpdatePage = ({ jobData: initialJob, user }) => {
 
           {/* ACTION BUTTONS (BOTTOM CENTER) */}
           <div style={{ marginTop: '32px', display: 'flex', justifyContent: 'center', gap: 24, width: '100%', paddingBottom: '40px', flexWrap: 'wrap', alignItems: 'center' }}>
-            {cnfNoRole ? (
+            {forwardingClosed ? null : cnfNoRole ? (
               <Button
                 size="large"
                 onClick={() => navigate("/")}
