@@ -22,7 +22,7 @@ import { isCnfDataVisibleToCS, canCSEditPlacement } from "../utils/sectionLocks"
 import { isCsDocumentsSubmitted, isCrossTradeJob, getShipmentRemarks, isWorkflowCompleted, isJobRejected } from "../utils/jobContextUtils";
 import { confirmAction, confirmLeave } from "../utils/confirmAction";
 import { isWithinUploadLimit } from "../utils/fileSizeLimit";
-import { savedDocIdSet, usesDraftUploads } from "../utils/draftDocs";
+import { savedDocIdSet, usesDraftUploads, isRejectedBackToCs, isCsOwnedDoc, lockedDocIdSet } from "../utils/draftDocs";
 import { isCnfInvolved, normalizeBoolean, yesWhereFilesExist } from "../utils/formUtils";
 import { buildTransportationRows } from "../utils/payloadBuilders";
 import { mapJobToFormValues, partitionDocuments } from "../utils/formMapper";
@@ -68,6 +68,8 @@ const CardHeader = ({ icon, title, open, onToggle }) => (
 /* ── File chip list for uploads ── */
 // Liner: until CS submits the documents, any CS user may delete files in the open slots
 const CsPreSubmitDeleteContext = createContext(false);
+// Forwarding / Liner / Cross Trade job completed: every upload slot on the page is closed
+const JobCompletedLockContext = createContext(false);
 
 const FileChipList = ({ files, color = "blue", onRemove, onPreview, onRemarkChange, disabled, user, isAdmin, additionalFiles = [], showStatus = false, deleteLocked = false, submittedAtStage, savedDocIds, preSubmitDelete = false }) => (
   <div style={{ marginTop: 8 }}>
@@ -109,7 +111,9 @@ const FileChipList = ({ files, color = "blue", onRemove, onPreview, onRemarkChan
 );
 
 
-const DocUploadField = ({ label, files, setFiles, salesInputId, docType, category, onPreview, user, isAdmin, disabled = false, additionalFiles = [], showStatus = false, deleteLocked = false, submittedAtStage, savedDocIds, ownerOnlyDelete = false }) => {
+const DocUploadField = ({ label, files, setFiles, salesInputId, docType, category, onPreview, user, isAdmin, disabled: disabledProp = false, additionalFiles = [], showStatus = false, deleteLocked = false, submittedAtStage, savedDocIds, ownerOnlyDelete = false }) => {
+  const jobCompletedLock = useContext(JobCompletedLockContext);
+  const disabled = disabledProp || jobCompletedLock;
   const debounceTimerField = useRef(null);
   const pendingCountRef = useRef(0);
   // ED (CNF-owned) and general attachments keep the uploader-only rule
@@ -260,13 +264,16 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
   const transportationSelected = normalizeBoolean(initialJob?.transportation);
   const hideCnfDetailsCard = hideCnfFromCS || (!isCnfInvolved(initialJob) && !isAdmin); // CNF card: whenever CNF is part of the job
  
-  const lpoInvoiceDeleteLocked = isCsDocumentsSubmitted(initialJob);
+  // CS HOD / Accounts rejected the job back to CS: until CS submits again, any CS member may
+  // delete CS's own documents (LPO, Invoice, ...) - the backend allows the same (rejected_back_to_cs)
+  const rejectedToCs = isCS && isRejectedBackToCs(initialJob);
+  const lpoInvoiceDeleteLocked = isCsDocumentsSubmitted(initialJob) && !rejectedToCs;
  
   const [savedDocIds, setSavedDocIds] = useState(() => {
     const docs = initialJob?.documents || [];
     // Liner / Forwarding / Cross Trade: every saved file is locked - mandatory or not. Only this
     // user's drafts (uploaded, not yet Saved / Submitted - backend is_saved false) stay deletable.
-    if (usesDraftUploads(initialJob)) return savedDocIdSet(docs);
+    if (usesDraftUploads(initialJob)) return rejectedToCs ? lockedDocIdSet(initialJob) : savedDocIdSet(docs);
     const idsOf = (list) => list.map((d) => d?.id).filter((docId) => docId != null);
     // LPO / Invoice are mandatory: once CS has submitted, every one already on the job stays,
     // additional uploads included — not only the first set isMandatoryDocDeleteLocked covers
@@ -374,6 +381,9 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
   const loadListLabel = isLiner ? "Customer Load List" : "Load List"; // Liner calls the CNF Load List "Customer Load List" (display only)
   // A completed Liner job (stage 9) has nothing left to approve — CS keeps only Save / Cancel
   const isLinerCompleted = isLiner && (currentStage === "9" || isWorkflowCompleted(initialJob));
+  // Forwarding / Liner / Cross Trade at stage 9: no uploads, no Save / Submit / Reject - only Cancel
+  // (the backend refuses uploads on a completed job too)
+  const jobCompleted = (isLiner || isCrossTrade || isForwarding) && currentStage === "9";
   // Liner: CS may add container rows and edit saved ones only while the job is at CS level here -
   // stage 4 (LPO / Invoice), the first pass or sent back by CS HOD / Accounts - until CS submits.
   // Once it has moved on (CS HOD, Accounts, Pending Docs, Completed) the rows are read-only for CS,
@@ -409,7 +419,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
       cost: r.cost,
     })),
   } : {});
-  const csPreSubmitDelete = isLiner && isCS && !isAdmin && !isCsDocumentsSubmitted(initialJob);
+  const csPreSubmitDelete = (isLiner && isCS && !isAdmin && !isCsDocumentsSubmitted(initialJob)) || rejectedToCs;
   const lpoToggle = normalizeBoolean(Form.useWatch("is_lpo_required", form), initialJob?.is_lpo_required ?? true);
   const invoiceToggle = normalizeBoolean(Form.useWatch("is_invoice_required", form), initialJob?.is_invoice_required ?? true);
  
@@ -417,7 +427,9 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
   const agentDebitCreditToggle = normalizeBoolean(Form.useWatch("is_agent_debit_credit_required", form), initialJob?.is_agent_debit_credit_required ?? false);
   const hasLpoOrInvoice = lpoFiles.length > 0 || invoiceFiles.length > 0;
  
-  const csHodForced = lpoToggle || invoiceToggle || hasLpoOrInvoice;
+  // Cross Trade: Agent Debit/Credit Note counts like LPO / Invoice (CS HOD optional, then Accounts)
+  const hasAgentDebitCreditCT = isCrossTrade && (agentDebitCreditToggle || agentDebitCreditFiles.length > 0);
+  const csHodForced = lpoToggle || invoiceToggle || hasLpoOrInvoice || hasAgentDebitCreditCT;
   const lpoRequired = (!isCrossTrade && !isLiner) || lpoToggle;
   const invoiceRequired = (!isCrossTrade && !isLiner) || invoiceToggle;
 
@@ -787,7 +799,9 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
       const res = await apiClient.patch(`/liner/sales-input/${id}/`, payload);
       if (res.data.status === "success" || res.status === 200 || res.status === 201) {
         message.success(res.data.message || "Saved successfully");
-        setSavedDocIds(new Set(Object.values(resolved).flat().map((f) => f?.id).filter(Boolean)));
+        setSavedDocIds(new Set(Object.values(resolved).flat()
+          .filter((f) => !(rejectedToCs && isCsOwnedDoc(f?.doc_type)))
+          .map((f) => f?.id).filter(Boolean)));
         if (canEditContainerRows) {
           // New rows need their saved ids, or the next Save would create them a second time.
           try {
@@ -814,6 +828,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
       <div style={{ padding: "10px 20px 20px 20px", backgroundColor: "#eff8ff", minHeight: "100vh" }}>
         <Spin spinning={loading}>
           <CsPreSubmitDeleteContext.Provider value={csPreSubmitDelete}>
+          <JobCompletedLockContext.Provider value={jobCompleted}>
           <Form form={form} layout="vertical">
 
             {/* EXPORT DETAILS */}
@@ -1057,7 +1072,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
                     toggle={{ label: "Required?", node: <RequirementSwitch value={isCrossTrade ? csHodFlag : csHodRequired} /> }}
                     hint={csHodRequired
                       ? (isCrossTrade ? "Optional — select a CS HOD only if approval is needed." : lpoToggle || invoiceToggle ? "Required because LPO or Invoice is required." : "Required because an LPO or Invoice is uploaded.")
-                      : "Not required — LPO and Invoice are both No."}
+                      : "Not required — LPO, Invoice and Agent Debit/Credit Note are all No."}
                   >
                     {csHodRequired
                       ? <Form.Item name="cs_hod" rules={[{ required: !isCrossTrade, message: "Required" }]}><Select placeholder="Select CS HOD (optional)" allowClear options={csHodOptions} showSearch optionFilterProp="label" optionRender={renderUserOption} labelRender={renderUserLabel(csHodOptions)} /></Form.Item>
@@ -1190,7 +1205,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
 
             {/* ACTION BUTTONS (BOTTOM CENTER) */}
             <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'center', gap: 16, width: '100%', paddingBottom: '40px', flexWrap: 'wrap' }}>
-              {!hideCsHodActions && <Button
+              {!hideCsHodActions && !jobCompleted && <Button
                 size="large"
                 onClick={handleSave}
                 icon={<Icon icon="mdi:content-save-outline" />}
@@ -1200,7 +1215,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
               >
                 Save
               </Button>}
-              {!isLinerCompleted && !hideCsHodActions && (
+              {!isLinerCompleted && !jobCompleted && !hideCsHodActions && (
                 <>
                   <Button
                     type="primary"
@@ -1238,6 +1253,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
               </Button>
             </div>
           </Form>
+          </JobCompletedLockContext.Provider>
           </CsPreSubmitDeleteContext.Provider>
         </Spin>
         <Modal open={previewVisible} footer={null} title="Document Preview" onCancel={() => setPreviewVisible(false)} width="90%" style={{ top: 20 }} styles={{ body: { height: "87vh", padding: 0 } }} destroyOnHide>

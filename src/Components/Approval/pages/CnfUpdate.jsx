@@ -253,7 +253,9 @@ const CnfUpdatePage = ({ jobData: initialJob, user }) => {
   // (matches the backend's forwarding_without_cnf rule)
   // Forwarding job closed (Sales HOD rejected / Sales Executive closed it): view only, no buttons at all
   const forwardingClosed = isForwarding && !isAdmin && initialJob?.status === "REJECTED-CLOSED";
-  const cnfNoRole = ((isLiner || isForwarding) && !isAdmin && !isCnfInvolved(initialJob)) || forwardingClosed;
+  // Liner / Forwarding completed (stage 9): view only - no uploads, only Cancel (the backend refuses uploads too)
+  const jobCompleted = (isLiner || isForwarding) && currentStage === "9";
+  const cnfNoRole = ((isLiner || isForwarding) && !isAdmin && !isCnfInvolved(initialJob)) || forwardingClosed || jobCompleted;
 
   // Forwarding: CNF sees only the services ticked at job creation (HBL, HCS, Documentation, Transportation).
   // Hidden with display:none so the saved value stays on the form; admins still see all four.

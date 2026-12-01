@@ -48,7 +48,7 @@ import { buildCommonPayload } from "../utils/payloadBuilders";
 import { validateApprovalAction } from "../utils/approvalValidations";
 import { confirmAction, confirmLeave } from "../utils/confirmAction";
 import { isWithinUploadLimit } from "../utils/fileSizeLimit";
-import { savedDocIdSet, usesDraftUploads } from "../utils/draftDocs";
+import { savedDocIdSet, usesDraftUploads, isRejectedBackToCs, lockedDocIdSet } from "../utils/draftDocs";
 import { getAdditionalDocs } from "../utils/additionalDocs";
 import { createRemark, canDeleteRemark } from "../utils/remarksUtils";
 import DocStatusTags from "../components/Common/DocStatusTags";
@@ -71,6 +71,8 @@ const STATUS_COLOR = { Submitted: "processing", Draft: "default" };
 const UploadActivityContext = createContext(null);
 // Ids of files that may no longer be deleted (Cross Trade, after CS Verify & Confirm)
 const LockedDocsContext = createContext(null);
+// Rejected back to CS (CS HOD / Accounts): any CS member may delete CS's own documents until CS submits
+const RejectedToCsContext = createContext(false);
 
 /* ── Collapsible Card Header ── */
 const CardHeader = ({ icon, title, open, onToggle }) => (
@@ -130,6 +132,8 @@ const DocUploadField = ({ label, files, setFiles, color = "purple", onPreview, s
   const [uploading, setUploading] = useState(false);
   const uploadActivity = useContext(UploadActivityContext);
   const lockedDocIds = useContext(LockedDocsContext);
+  const rejectedToCs = useContext(RejectedToCsContext);
+  const anyDelete = allowAnyDelete || rejectedToCs;
   const handleBeforeUpload = async (file) => {
     if (disabled) return false;
     if (restrictionMessage) { message.error(restrictionMessage); return false; }
@@ -233,7 +237,7 @@ const DocUploadField = ({ label, files, setFiles, color = "purple", onPreview, s
             isAdmin={isAdmin}
             additionalFiles={additionalFiles}
             showStatus={showStatus}
-            allowAnyDelete={allowAnyDelete}
+            allowAnyDelete={anyDelete}
           />
         )}
       </div>
@@ -368,7 +372,9 @@ const CsUpdatePage = ({ jobData: initialJobData, user }) => {
   const isPreAlertReqCT = normalizeBoolean(Form.useWatch("is_pre_alert_required", form), jobData?.is_pre_alert_required ?? true);
   const isAgentDebitCreditReqCT = normalizeBoolean(isAgentDebitCreditReqForm, jobData?.is_agent_debit_credit_required ?? false);
 
-  const csHodForcedCT = isLpoReqCT || isInvoiceReqCT || lpoFiles.length > 0 || invoiceFiles.length > 0;
+  // Agent Debit/Credit Note counts like LPO / Invoice (CS HOD optional, then Accounts)
+  const csHodForcedCT = isLpoReqCT || isInvoiceReqCT || isAgentDebitCreditReqCT
+    || lpoFiles.length > 0 || invoiceFiles.length > 0 || agentDebitCreditFiles.length > 0;
   const csHodRequiredCT = csHodForcedCT;
   const csHodSelectedCT = !!Form.useWatch("cs_hod", form);
   // A Yes can't be switched back to No while that document still has files — delete them first.
@@ -453,7 +459,11 @@ const CsUpdatePage = ({ jobData: initialJobData, user }) => {
 
   // Liner / Forwarding / Cross Trade: every saved file is locked - mandatory or not. Only this user's
   // drafts (uploaded, not yet Saved / Verify & Confirm - backend is_saved false) keep their Delete icon.
-  const lockedDocIds = usesDraftUploads(jobData) ? savedDocIdSet(jobData?.documents) : new Set();
+  // Rejected back to CS (CS HOD / Accounts): CS's own documents are deletable until CS submits again.
+  const rejectedToCs = isRejectedBackToCs(jobData);
+  const lockedDocIds = usesDraftUploads(jobData)
+    ? (rejectedToCs ? lockedDocIdSet(jobData) : savedDocIdSet(jobData?.documents))
+    : new Set();
 
   const canApprove = computeCanApprove({
     hasAllowedRole, isAdmin: isAdminForCsUpdate, currentStage: "2",
@@ -703,6 +713,7 @@ const CsUpdatePage = ({ jobData: initialJobData, user }) => {
         }}
       >
       <LockedDocsContext.Provider value={lockedDocIds}>
+      <RejectedToCsContext.Provider value={rejectedToCs}>
       <Spin spinning={loading}>
         <Form layout="vertical" form={form} onFinish={onFinish} initialValues={{ containerRows: [{}], placementRows: [{}] }}>
 
@@ -1042,7 +1053,7 @@ const CsUpdatePage = ({ jobData: initialJobData, user }) => {
                   toggle={{ label: "Required?", node: <RequirementSwitch value={csHodRequiredCT && csHodSelectedCT} /> }}
                   hint={csHodRequiredCT
                     ? "Optional — select a CS HOD only if approval is needed."
-                    : "Not required — LPO and Invoice are both No."}
+                    : "Not required — LPO, Invoice and Agent Debit/Credit Note are all No."}
                 >
                   {csHodRequiredCT && (
                     <Form.Item name="cs_hod">
@@ -1256,6 +1267,7 @@ const CsUpdatePage = ({ jobData: initialJobData, user }) => {
           </Modal>
         </Form>
       </Spin>
+      </RejectedToCsContext.Provider>
       </LockedDocsContext.Provider>
       </UploadActivityContext.Provider>
     </div>

@@ -290,7 +290,8 @@ const CsHodApprovalPage = ({ jobData: initialJob, user }) => {
   const ctInvoice = normalizeBoolean(initialJob?.is_invoice_required, true);
   const ctPreAlert = ctFlag(initialJob?.is_pre_alert_required, ctFiles("preAlertFiles"), false);
   const ctAgentDebitCredit = ctFlag(initialJob?.is_agent_debit_credit_required, ctFiles("agentDebitCreditFiles"), false);
-  const ctCsHod = ctLPO || ctInvoice || ctFiles("lpoFiles").length > 0 || ctFiles("invoiceFiles").length > 0;
+  // Agent Debit/Credit Note counts like LPO / Invoice
+  const ctCsHod = ctLPO || ctInvoice || ctAgentDebitCredit || ctFiles("lpoFiles").length > 0 || ctFiles("invoiceFiles").length > 0;
   const ctNone = <span className={Styles.roEmpty}>No document uploaded.</span>;
   const ctList = (k, extra = {}) => ctFiles(k).length
     ? <FileChipList files={ctFiles(k)} onPreview={(i) => openPreview(ctFiles(k), i)} user={user} isAdmin={isAdmin} disabled {...extra} />
