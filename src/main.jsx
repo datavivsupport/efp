@@ -14,8 +14,10 @@ const Login = lazy(() => import("./pages/login/login.jsx"));
 const ErrorFallback = lazy(
   () => import("./Components/ErrorFallback/ErrorFallback.jsx"),
 );
-const ApprovalDashboard = lazy(
-  () => import("./Components/ApprovalDashboard/ApprovalDashboard.jsx"),
+// Role-wise Overview dashboard. The old one-for-all page stays in
+// Components/ApprovalDashboard/ApprovalDashboard.jsx (not routed) for rollback.
+const EfpDashboard = lazy(
+  () => import("./Components/EfpDashboard/EfpDashboard.jsx"),
 );
 const Approval = lazy(() => import("./Components/Approval/Approval.jsx"));
 const CsUpdate       = lazy(() => import("./Components/Approval/pages/CsUpdate.jsx"));
@@ -55,8 +57,8 @@ const router = createBrowserRouter([
     shouldRevalidate: () => false,
     errorElement: <ErrorFallback />,
     children: [
-      { index: true, element: <ApprovalDashboard /> },
-      { path: "dashboard", element: <ApprovalDashboard /> },
+      { index: true, element: <EfpDashboard /> },
+      { path: "dashboard", element: <EfpDashboard /> },
       { path: "approval", element: <Approval /> },
       { path: "approval/:id/cs-update",       element: <CsUpdate /> },
       { path: "approval/:id/hod-review",      element: <HodReview /> },
