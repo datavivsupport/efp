@@ -37,7 +37,7 @@ import {
 import { Icon } from "@iconify/react";
 import dayjs from "../../../dayjs-config";
 import ProtectedApprovalRoute from "../ProtectedApprovalRoute";
-import { renderUserOption, renderUserLabel, userOptionLabel } from "../../StatusDot";
+import { activeUserOptions, renderUserOption, renderUserLabel, userOptionLabel } from "../../StatusDot";
 import { computeUserRoles } from "../utils/roleUtils";
 import { computeJobContext, isCrossTradeJob, getShipmentRemarks, isJobRejected } from "../utils/jobContextUtils";
 import { computeSectionLocks, canCSEditPlacement } from "../utils/sectionLocks";
@@ -282,7 +282,12 @@ const CsUpdatePage = ({ jobData: initialJobData, user }) => {
   const [executiveDocuments, setExecutiveDocuments] = useState([]);
   const [salesExecutiveFiles, setSalesExecutiveFiles] = useState([]);
   const [hblFiles, setHblFiles] = useState([]);
-  const [csHodOptions, setCsHodOptions] = useState([]);
+  const [csHodUsers, setCsHodUsers] = useState([]);
+  // CS HOD: active users only; a saved CS HOD since deactivated stays, disabled (activeUserOptions)
+  const csHodWatched = Form.useWatch("cs_hod", form);
+  const csHodOptions = activeUserOptions(csHodUsers, (item) => ({
+    value: String(item.id), label: userOptionLabel(item), isOnLeave: !!item.is_leave,
+  }), csHodWatched);
   const [otherCharges, setOtherCharges] = useState([]);
   const [chargeInput, setChargeInput] = useState("");
   const [remarks, setRemarks] = useState([]);
@@ -462,7 +467,7 @@ const CsUpdatePage = ({ jobData: initialJobData, user }) => {
   // Rejected back to CS (CS HOD / Accounts): CS's own documents are deletable until CS submits again.
   const rejectedToCs = isRejectedBackToCs(jobData);
   const lockedDocIds = usesDraftUploads(jobData)
-    ? (rejectedToCs ? lockedDocIdSet(jobData) : savedDocIdSet(jobData?.documents))
+    ? (rejectedToCs ? lockedDocIdSet(jobData, user) : savedDocIdSet(jobData?.documents))
     : new Set();
 
   const canApprove = computeCanApprove({
@@ -543,7 +548,7 @@ const CsUpdatePage = ({ jobData: initialJobData, user }) => {
     const params = isCrossTrade ? { params: { department_group: "CS" } } : undefined;
     apiClient.get("/accounts/liner/admin/users/hods/", params).then((res) => {
       const data = res.data?.results ?? res.data ?? [];
-      setCsHodOptions(data.map((item) => ({ value: String(item.id), label: userOptionLabel(item), isOnLeave: !!item.is_leave })));
+      setCsHodUsers(data);
     }).catch(() => {});
   }, [isCrossTrade]);
 

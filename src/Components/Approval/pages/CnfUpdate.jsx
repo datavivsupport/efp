@@ -249,8 +249,8 @@ const CnfUpdatePage = ({ jobData: initialJob, user }) => {
   // const isCNF        = user?.roles?.some(r => r.name?.toLowerCase().includes("cnf"));
   const { isCNF } = computeUserRoles(user);
  
-  // Liner / Forwarding: when Sales did not select Transportation, CNF has no role on the job — page is view-only
-  // (matches the backend's forwarding_without_cnf rule)
+  // Liner / Forwarding: CNF has no role only on an older job submitted without Transportation
+  // (backend `cnf_involved` - forwarding_has_cnf / liner_has_cnf) — page is view-only
   // Forwarding job closed (Sales HOD rejected / Sales Executive closed it): view only, no buttons at all
   const forwardingClosed = isForwarding && !isAdmin && initialJob?.status === "REJECTED-CLOSED";
   // Liner / Forwarding completed (stage 9): view only - no uploads, only Cancel (the backend refuses uploads too)

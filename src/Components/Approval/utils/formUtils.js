@@ -25,8 +25,8 @@ export const yesWhereFilesExist = (fileLists, switchToFiles) =>
       .map(([field]) => [field, true])
   );
 
-// Whether CNF takes part in the job. The backend sends `cnf_involved`: Forwarding has CNF with or
-// without Transportation (older Forwarding jobs without Transportation excepted); Liner only with
-// Transportation. Falls back to the Transportation tick when the field is missing.
+// Whether CNF takes part in the job. The backend sends `cnf_involved`: Forwarding and Liner have CNF
+// with or without Transportation (older jobs submitted without Transportation excepted).
+// Falls back to the Transportation tick when the field is missing.
 export const isCnfInvolved = (job) =>
   job?.cnf_involved != null ? !!job.cnf_involved : normalizeBoolean(job?.transportation);

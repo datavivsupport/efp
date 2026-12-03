@@ -44,4 +44,20 @@ export const userOptionLabel = (user) => {
   return name || email;
 };
 
+// Sales HOD / CS HOD pickers: only active users are offered (the admin panel's delete /
+// deactivate sets is_active false). The job's already-chosen HOD, if since deactivated,
+// stays listed - disabled and marked "(Inactive)" - so the field still shows the name
+// instead of a bare id, and nobody can pick that user again.
+export const activeUserOptions = (users, toOption, currentValue) => {
+  const current = currentValue == null ? "" : String(currentValue);
+  return (users || []).flatMap((user) => {
+    const option = toOption(user);
+    if (user?.is_active !== false) return [option];
+    if (current && String(option.value) === current) {
+      return [{ ...option, label: `${option.label} (Inactive)`, disabled: true }];
+    }
+    return [];
+  });
+};
+
 export default StatusDot;
