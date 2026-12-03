@@ -43,7 +43,7 @@ import TermsOfShipmentSelect from "./TermsOfShipmentSelect";
 import apiClient from "../../api/apiclient";
 import { deleteDocument } from "../../utils/documentApi";
 import { uploadErrorMessage } from "../../api/uploadError";
-import { renderUserOption, renderUserLabel, userOptionLabel } from "../StatusDot";
+import { activeUserOptions, renderUserOption, renderUserLabel, userOptionLabel } from "../StatusDot";
 import MultiFileViewer from "../Viewer/MultiFileViewer"; // Added MultiFileViewer
 import ScrollSafeTooltip, { ClampedText, RemarksCell } from "../ScrollSafeTooltip";
 import { createRemark, canDeleteRemark } from "../Approval/utils/remarksUtils";
@@ -370,7 +370,7 @@ const SalesInput = () => {
   const [showSpecialInstructions, setShowSpecialInstructions] = useState(true);
   const [loading, setLoading] = useState(false);
   const submittingRef = useRef(false);
-  const [hodOptions, setHodOptions] = useState([]);
+  const [hodUsers, setHodUsers] = useState([]);
   const [currentStage, setCurrentStage] = useState("1"); // Added for read-only check
   const [pendingFiles, setPendingFiles] = useState([]);
 
@@ -384,6 +384,13 @@ const SalesInput = () => {
   const isCrossTrade = jobType === "CROSS TRADE";
   const isLLReqForm = Form.useWatch("is_load_list_required", form);
   const isHNReqForm = Form.useWatch("is_haulier_note_required", form);
+  // Sales HOD: active users only; a saved HOD since deactivated stays, disabled (activeUserOptions)
+  const salesHodWatched = Form.useWatch("sales_hod", form);
+  const hodOptions = activeUserOptions(hodUsers, (item) => ({
+    label: userOptionLabel(item),
+    value: `${item.first_name} ${item.last_name}`,
+    isOnLeave: !!item.is_leave,
+  }), salesHodWatched);
 
 
   const [workflowStatus, setWorkflowStatus] = useState({
@@ -581,11 +588,7 @@ const SalesInput = () => {
         ]);
         const hodData = hodRes.data?.results ?? hodRes.data ?? [];
 
-        setHodOptions(hodData.map((item) => ({
-           label: userOptionLabel(item),
-           value: `${item.first_name} ${item.last_name}`,
-           isOnLeave: !!item.is_leave,
-        })));
+        setHodUsers(hodData);
       } catch (err) {
         console.warn("Failed to load HOD selection data (permissions?)", err);
       }
@@ -1888,9 +1891,10 @@ const SalesInput = () => {
             </Card>
           )}
 
-          {/* AUDIT TRAIL / APPROVAL HISTORY (Forwarding / Others) — Liner uses the
-              APPROVAL STATUS & HISTORY table below, same as Cross Trade. */}
-          {!isCrossTrade && !isLiner && approvalHistory.length > 0 && (
+          {/* AUDIT TRAIL (Others only) — Liner, Cross Trade and Forwarding use the
+              APPROVAL STATUS & HISTORY table below; Forwarding no longer shows both
+              (e.g. a rejected job the Sales Executive re-opens). */}
+          {!isCrossTrade && !isLiner && !isForwarding && approvalHistory.length > 0 && (
             <Card
               className={Styles.card}
               bordered

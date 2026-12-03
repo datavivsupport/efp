@@ -11,7 +11,7 @@ import {
 } from "@ant-design/icons";
 import dayjs from "../../../dayjs-config";
 import ProtectedApprovalRoute from "../ProtectedApprovalRoute";
-import { renderUserOption, renderUserLabel, userOptionLabel } from "../../StatusDot";
+import { activeUserOptions, renderUserOption, renderUserLabel, userOptionLabel } from "../../StatusDot";
 import MultiFileViewer from "../../Viewer/MultiFileViewer";
 import ScrollSafeTooltip, { RemarksCell } from "../../ScrollSafeTooltip";
 import apiClient from "../../../api/apiclient";
@@ -22,7 +22,7 @@ import { isCnfDataVisibleToCS, canCSEditPlacement } from "../utils/sectionLocks"
 import { isCsDocumentsSubmitted, isCrossTradeJob, getShipmentRemarks, isWorkflowCompleted, isJobRejected } from "../utils/jobContextUtils";
 import { confirmAction, confirmLeave } from "../utils/confirmAction";
 import { isWithinUploadLimit } from "../utils/fileSizeLimit";
-import { savedDocIdSet, usesDraftUploads, isRejectedBackToCs, isCsOwnedDoc, lockedDocIdSet } from "../utils/draftDocs";
+import { savedDocIdSet, usesDraftUploads, isRejectedBackToCs, isCsRejectionDeletable, lockedDocIdSet, edOpenToCsOnRejection } from "../utils/draftDocs";
 import { isCnfInvolved, normalizeBoolean, yesWhereFilesExist } from "../utils/formUtils";
 import { buildTransportationRows } from "../utils/payloadBuilders";
 import { mapJobToFormValues, partitionDocuments } from "../utils/formMapper";
@@ -273,7 +273,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
     const docs = initialJob?.documents || [];
     // Liner / Forwarding / Cross Trade: every saved file is locked - mandatory or not. Only this
     // user's drafts (uploaded, not yet Saved / Submitted - backend is_saved false) stay deletable.
-    if (usesDraftUploads(initialJob)) return rejectedToCs ? lockedDocIdSet(initialJob) : savedDocIdSet(docs);
+    if (usesDraftUploads(initialJob)) return rejectedToCs ? lockedDocIdSet(initialJob, user) : savedDocIdSet(docs);
     const idsOf = (list) => list.map((d) => d?.id).filter((docId) => docId != null);
     // LPO / Invoice are mandatory: once CS has submitted, every one already on the job stays,
     // additional uploads included — not only the first set isMandatoryDocDeleteLocked covers
@@ -319,7 +319,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
   const otherChargesDisplay = otherCharges.length > 0
     ? otherCharges.join(", ")
     : otherChargesRemarks || "";
-  const [csHodOptions, setCsHodOptions] = useState([]);
+  const [csHodUsers, setCsHodUsers] = useState([]);
   const [previewVisible, setPreviewVisible] = useState(false);
   const [previewUrls, setPreviewUrls] = useState([]);
   const [previewIndex, setPreviewIndex] = useState(0);
@@ -437,6 +437,10 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
   // Cross Trade / Liner: CS HOD is optional. The selector shows when LPO/Invoice is involved, but the job
   // only goes to CS HOD approval if one is actually chosen; left blank, that step is skipped.
   const csHodWatched = Form.useWatch("cs_hod", form);
+  // CS HOD: active users only; a saved CS HOD since deactivated stays, disabled (activeUserOptions)
+  const csHodOptions = activeUserOptions(csHodUsers, (item) => ({
+    value: String(item.id), label: userOptionLabel(item), isOnLeave: !!item.is_leave,
+  }), csHodWatched);
   const csHodFlag = csHodOptional ? csHodForced && !!csHodWatched : csHodForced;
  
   const isROReqCT = normalizeBoolean(initialJob?.is_release_order_required);
@@ -468,7 +472,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
   useEffect(() => {
     apiClient.get("/accounts/liner/admin/users/hods/", { params: { department_group: "CS" } }).then((res) => {
       const data = res.data?.results ?? res.data ?? [];
-      setCsHodOptions(data.map((item) => ({ value: String(item.id), label: userOptionLabel(item), isOnLeave: !!item.is_leave })));
+      setCsHodUsers(data);
     }).catch(() => { });
   }, []);
 
@@ -800,7 +804,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
       if (res.data.status === "success" || res.status === 200 || res.status === 201) {
         message.success(res.data.message || "Saved successfully");
         setSavedDocIds(new Set(Object.values(resolved).flat()
-          .filter((f) => !(rejectedToCs && isCsOwnedDoc(f?.doc_type)))
+          .filter((f) => !(rejectedToCs && isCsRejectionDeletable(initialJob, f, user)))
           .map((f) => f?.id).filter(Boolean)));
         if (canEditContainerRows) {
           // New rows need their saved ids, or the next Save would create them a second time.
@@ -1012,7 +1016,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
                     <Col xs={24} md={12}><Form.Item label="Haulage Cost Sheet" className={Styles.formLabel}><FileChipList files={haulageCostFiles} disabled onPreview={(i) => openPreview(haulageCostFiles, i)} user={user} isAdmin={isAdmin} /></Form.Item></Col>
                     <Col xs={24} md={12}><Form.Item label="Haulier Note" className={Styles.formLabel}><FileChipList files={haulierNoteFiles} disabled onPreview={(i) => openPreview(haulierNoteFiles, i)} user={user} isAdmin={isAdmin} /></Form.Item></Col>
                     <Col xs={24} md={12}><Form.Item label={loadListLabel} className={Styles.formLabel}><FileChipList files={loadListFiles} disabled onPreview={(i) => openPreview(loadListFiles, i)} user={user} isAdmin={isAdmin} /></Form.Item></Col>
-                    <Col xs={24} md={12}><Form.Item label="ED" className={Styles.formLabel}><DocUploadField ownerOnlyDelete label="ED" files={edFiles} setFiles={setEdFiles} salesInputId={id} docType="ED" category="financial" onPreview={openPreview} savedDocIds={savedDocIds} user={user} isAdmin={isAdmin} /></Form.Item></Col>
+                    <Col xs={24} md={12}><Form.Item label="ED" className={Styles.formLabel}><DocUploadField ownerOnlyDelete={!(rejectedToCs && edOpenToCsOnRejection(initialJob))} label="ED" files={edFiles} setFiles={setEdFiles} salesInputId={id} docType="ED" category="financial" onPreview={openPreview} savedDocIds={savedDocIds} user={user} isAdmin={isAdmin} /></Form.Item></Col>
                     <Col xs={24} md={24}><Form.Item label="CNF Remarks" name="cnf_remarks" className={Styles.formLabel}><TextArea placeholder="CNF Remarks" disabled variant="filled" autoSize={{ minRows: 2 }} /></Form.Item></Col>
                   </Row>
                 </div>

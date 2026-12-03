@@ -383,7 +383,8 @@ const ApprovalDashboard = () => {
   const fetchReports = async (page = 1, size = 10, jobType = null, status = statusFilter) => {
     setReportsLoading(true);
     try {
-      const params = { page, page_size: size };
+      // Active Shipments & Approvals: no drafts - they are listed in the Draft table
+      const params = { page, page_size: size, exclude_drafts: true };
       if (jobType) params.job_type = jobType;
       if (status) params.status = status;
       const reportsRes = await apiClient.get("/liner/sales-input/reports/", { params });

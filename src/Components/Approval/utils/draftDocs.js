@@ -32,10 +32,31 @@ const docKey = (docType) => String(docType || "").replace(/[^a-z0-9]/gi, "").toU
 
 export const isCsOwnedDoc = (docType) => CS_OWNED_DOC_KEYS.has(docKey(docType));
 
-/** savedDocIdSet, minus CS's own documents while the job is rejected back to CS. */
-export const lockedDocIdSet = (job) => {
+const jobTypeOf = (job) => String(job?.job_type || "").replace(/[_-]/g, " ").trim().toUpperCase();
+
+/** FORWARDING / LINER: the job types with a CNF flow, so with an ED shared by CS and CNF. */
+const hasCnfEd = (job) => ["FORWARDING", "LINER"].includes(jobTypeOf(job));
+
+/**
+ * A document CS may delete while the job is rejected back to CS (backend delete_document):
+ * CS's own documents; on FORWARDING / LINER also the ED (shared by CS and CNF); on
+ * FORWARDING / LINER / CROSS TRADE a general Attachment this user uploaded.
+ */
+export const isCsRejectionDeletable = (job, doc, user) => {
+  if (isCsOwnedDoc(doc?.doc_type)) return true;
+  if (!usesDraftUploads(job)) return false;
+  const key = docKey(doc?.doc_type);
+  if (key === "ED") return hasCnfEd(job);
+  return key === "ATTACHMENT" && user?.id != null && doc?.uploaded_by_user === user.id;
+};
+
+/** savedDocIdSet, minus what CS may delete while the job is rejected back to CS. */
+export const lockedDocIdSet = (job, user) => {
   const locked = savedDocIdSet(job?.documents);
   if (!isRejectedBackToCs(job)) return locked;
-  (job?.documents || []).forEach((d) => { if (isCsOwnedDoc(d?.doc_type)) locked.delete(d.id); });
+  (job?.documents || []).forEach((d) => { if (isCsRejectionDeletable(job, d, user)) locked.delete(d.id); });
   return locked;
 };
+
+/** FORWARDING / LINER rejected back to CS: the ED may be deleted by any CS member, not only its uploader. */
+export const edOpenToCsOnRejection = (job) => hasCnfEd(job) && isRejectedBackToCs(job);
