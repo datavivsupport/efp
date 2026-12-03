@@ -77,7 +77,7 @@ const ChartsSection = ({ trend, status, carriers, carriersAll, periods, modal, m
 
   return (
     <section className={styles.charts}>
-      <div className={styles.panel} style={{ flex: "2 1 420px" }}>
+      <div className={`${styles.panel} ${styles.chartTrend}`}>
         <ChartHeader
           title={`Export Trends (${trend.unit})`}
           name="Export Trends"
@@ -87,7 +87,7 @@ const ChartsSection = ({ trend, status, carriers, carriersAll, periods, modal, m
         />
         <TrendChart trend={trend} height={190} />
       </div>
-      <div className={styles.panel} style={{ flex: "1.3 1 320px" }}>
+      <div className={styles.panel}>
         <ChartHeader
           title="Status Distribution"
           name="Status Distribution"
@@ -97,7 +97,7 @@ const ChartsSection = ({ trend, status, carriers, carriersAll, periods, modal, m
         />
         <StatusBars status={status} labelWidth={152} />
       </div>
-      <div className={styles.panel} style={{ flex: "1.4 1 320px" }}>
+      <div className={styles.panel}>
         <ChartHeader
           title="Top Carriers"
           note="(Top 10)"

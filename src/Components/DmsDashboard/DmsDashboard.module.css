@@ -1,8 +1,13 @@
-/* Ported from the client prototype (EFP_DMS_Dashboard 1.html); scoped to .root. */
+/*
+ * Ported from the client prototype (EFP_DMS_Dashboard 1.html); scoped to .root.
+ * Layout follows the app's other pages (ApprovalDashboard, Export Report): full width with a
+ * 16px gutter on every screen size, the --dms-page background, and the app's breakpoints
+ * (1200 / 1024 / 768 / 576) - see "Responsive" at the end.
+ */
 
 .root {
   font-family: "Maven Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
-  background: #f4f7fa;
+  background: var(--dms-page, #f4f8fd);
   color: #101828;
   font-size: 14px;
   min-height: 100vh;
@@ -30,9 +35,9 @@
 }
 
 .main {
-  max-width: 1560px;
+  max-width: 100%;
   margin: 0 auto;
-  padding: 14px 20px 40px;
+  padding: 24px 16px 40px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -221,7 +226,7 @@
   z-index: 5;
   min-width: 100%;
   width: max-content;
-  max-width: 340px;
+  max-width: min(340px, calc(100vw - 32px));
   background: #101828;
   color: #fff;
   border-radius: 10px;
@@ -254,9 +259,10 @@
 
 /* ---- charts ---- */
 
+/* Trend, Status, Carriers side by side; see Responsive for the narrower layouts. */
 .charts {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1.3fr) minmax(0, 1.4fr);
   gap: 18px;
 }
 
@@ -540,4 +546,111 @@
   padding: 28px;
   text-align: center;
   color: #475467;
+}
+
+/* ---- Responsive (breakpoints as on the app's other pages) ---- */
+
+/* Laptops: Trend on its own row, Status and Carriers side by side under it. */
+@media (max-width: 1200px) {
+  .charts {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .chartTrend {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Tablets: one chart per row. */
+@media (max-width: 1024px) {
+  .charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Small tablets / large phones */
+@media (max-width: 768px) {
+  .main {
+    padding: 14px 12px 28px;
+    gap: 12px;
+  }
+  .root h1 {
+    font-size: 20px;
+  }
+  .panel {
+    padding: 14px;
+    border-radius: 12px;
+  }
+  /* Header: the view picker takes the full row. */
+  .viewLabel {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .viewSelect {
+    flex: 1;
+    min-width: 0;
+  }
+  /* Filters: search on its own row, the rest two per row. */
+  .filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    padding: 12px;
+  }
+  .filters > * {
+    width: 100%;
+    min-width: 0;
+  }
+  .search {
+    grid-column: 1 / -1;
+  }
+  .cards {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+  /* Tabs scroll sideways instead of wrapping onto several lines. */
+  .tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .tab {
+    white-space: nowrap;
+    padding: 0 14px;
+    font-size: 14px;
+  }
+  .chartControls {
+    flex-wrap: wrap;
+  }
+}
+
+/* Phones */
+@media (max-width: 576px) {
+  .main {
+    padding: 12px 10px 24px;
+  }
+  .root h1 {
+    font-size: 18px;
+  }
+  .root h2 {
+    font-size: 16px;
+  }
+  .panel {
+    padding: 12px;
+  }
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .cardNum {
+    font-size: 18px;
+  }
+  /* Chart bar labels: narrower than their desktop width (set inline). */
+  .bar .barName {
+    flex-basis: 96px !important;
+  }
+  .bar {
+    gap: 8px;
+    font-size: 12px;
+  }
+  .pager {
+    width: 100%;
+    justify-content: space-between;
+  }
 }

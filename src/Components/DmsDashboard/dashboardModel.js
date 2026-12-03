@@ -3,19 +3,11 @@ import dayjs from "../../dayjs-config";
 /*
  * Role-wise DMS dashboard logic, ported from the client prototype (EFP_DMS_Dashboard 1.html).
  * Everything here is pure: jobs + UI state in, view data out. The jobs come from
- * dashboardApi.js (JSON sample data today, the real API later).
+ * dashboardApi.js, already scoped by the backend to the selected view and user, so no
+ * view here filters jobs by "who I am" - that is the server's job.
  */
 
 export const PAGE_SIZE = 10;
-
-export const ROLE_OPTIONS = [
-  { value: "sales_exec", label: "Sales Executive" },
-  { value: "sales_hod", label: "Sales HOD" },
-  { value: "cs", label: "CS Team" },
-  { value: "cnf", label: "CNF Team" },
-  { value: "cs_hod", label: "CS HOD" },
-  { value: "accounts", label: "Accounts" },
-];
 
 export const PERIOD_OPTIONS = [
   { value: "7", label: "Last 7 Days" },
@@ -31,17 +23,57 @@ export const JOB_TYPE_OPTIONS = [
   { value: "CROSS TRADE", label: "Cross Trade" },
 ];
 
-export const EXECUTIVE_OPTIONS = [
+/*
+ * API data is checked on the way in (normalizeViews / normalizeJobs / normalizeExecutives):
+ * a missing list is an empty list, a malformed row is dropped, a bad date counts as today,
+ * so odd data shows as less data - never as a crashed page.
+ */
+const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const asList = (v) => (Array.isArray(v) ? v : []);
+const text = (v) => (v === null || v === undefined ? "" : String(v));
+const hasId = (v) => v !== null && v !== undefined && v !== "";
+
+/** The API's as_of day, or today when it is missing or not a date. */
+const refDay = (asOf) => {
+  const d = dayjs(asOf ?? undefined);
+  return (d.isValid() ? d : dayjs()).startOf("day");
+};
+
+/** The views this page can draw. */
+export const VIEW_KEYS = ["sales_exec", "sales_hod", "cs", "cnf", "cs_hod", "accounts"];
+
+/**
+ * API views payload -> { default, views: [{ value, label }] }, keeping only views this page
+ * knows how to draw (a view added on the server first is left out, not drawn wrongly).
+ */
+export const normalizeViews = (data) => {
+  const seen = new Set();
+  const views = [];
+  asList(data?.views).forEach((v) => {
+    if (!isObj(v) || !VIEW_KEYS.includes(v.value) || seen.has(v.value)) return;
+    seen.add(v.value);
+    views.push({ value: v.value, label: text(v.label) || roleConfig(v.value).name });
+  });
+  const fallback = views[0]?.value || "";
+  return { views, default: views.some((v) => v.value === data?.default) ? data.default : fallback };
+};
+
+/** API `executives` -> [{ id, name }], rows without an id dropped. */
+export const normalizeExecutives = (list) =>
+  asList(list)
+    .filter((e) => isObj(e) && hasId(e.id))
+    .map((e) => ({ id: e.id, name: text(e.name) || `User ${e.id}` }));
+
+/** Sales HOD's executive filter, from normalizeExecutives' list. */
+export const executiveOptions = (executives = []) => [
   { value: "ALL", label: "All Sales Executives" },
-  { value: "0", label: "Sales Executive 1" },
-  { value: "1", label: "Sales Executive 2" },
-  { value: "2", label: "Sales Executive 3" },
+  ...asList(executives).map((e) => ({ value: String(e.id), label: e.name })),
 ];
 
 export const DEFAULT_PERIOD = "30";
 
 export const INITIAL_STATE = {
-  role: "sales_exec",
+  role: "",
   card: "",
   q: "",
   type: "ALL",
@@ -81,11 +113,12 @@ export const CHART_COLORS = { created: "#6366f1", completed: "#12b76a", rejected
 /*
  * Stage codes
  * DR draft · SR rejected by Sales HOD (closed) · SP pending Sales HOD · RT returned to Sales Exec
- * LL CNF load list · CD CS documents · HR rejected by CS HOD · HP pending CS HOD
+ * LL CNF load list · CB CS booking details (Sales HOD approved, CNF done, CS still to update)
+ * CD CS documents · HR rejected by CS HOD · HP pending CS HOD
  * AR rejected by Accounts · AP pending Accounts · PD pending documents · DN completed
  */
-const STAGE_RANK = { DR: -1, SR: 0, SP: 1, RT: 1, LL: 2, CD: 3, HR: 3.5, HP: 4, AR: 4.5, AP: 5, PD: 6, DN: 7 };
-const APPROVED_STAGES = ["LL", "CD", "HR", "HP", "AR", "AP", "PD", "DN"];
+const STAGE_RANK = { DR: -1, SR: 0, SP: 1, RT: 1, LL: 2, CB: 2, CD: 3, HR: 3.5, HP: 4, AR: 4.5, AP: 5, PD: 6, DN: 7 };
+const APPROVED_STAGES = ["LL", "CB", "CD", "HR", "HP", "AR", "AP", "PD", "DN"];
 
 const rank = (j) => STAGE_RANK[j.stage];
 const isLive = (j) => j.stage !== "DR";
@@ -95,36 +128,61 @@ const card = (id, label, hint, tone, pred, subs = []) => ({ id, label, hint, ton
 
 const periodDays = (value) => (value === "ALL" ? 9999 : Number(value));
 
-/** API / JSON record -> the shape the dashboard logic works on (dates as "days before asOf"). */
+/**
+ * The fields resolveApprovalRoute (Components/Approval) reads, under the names it reads them,
+ * so the View button opens the same screen the job's other links open.
+ */
+const routeFields = (r) => ({
+  id: r.id,
+  job_type: r.job_type,
+  status: r.status,
+  current_stage: r.current_stage,
+  is_hod_approved: r.is_hod_approved,
+  sales_hod: r.sales_hod_name,
+  cs_hod: r.cs_hod_id,
+  created_by_user: r.sales_executive_id,
+  created_by_name: r.sales_executive_name,
+});
+
+/**
+ * API record -> the shape the dashboard logic works on (dates as "days before asOf").
+ * Rows that are not objects or have no id are dropped; missing text shows as "—".
+ */
 export const normalizeJobs = (records, asOf) => {
-  const ref = dayjs(asOf ?? undefined).startOf("day");
-  const daysAgo = (value) => (value ? ref.diff(dayjs(value).startOf("day"), "day") : 0);
-  return records.map((r) => ({
-    id: r.id,
-    no: r.export_no,
-    customer: r.customer_name,
-    type: r.job_type,
-    carrier: r.carrier_name,
-    stage: r.stage,
-    d: daysAgo(r.created_date),
-    closed: daysAgo(r.closed_date),
-    savedD: daysAgo(r.last_saved_date),
-    exec: r.sales_executive_id - 1,
-    execName: r.sales_executive_name,
-    shod: r.sales_hod_id - 1,
-    cshod: r.cs_hod_id - 1,
-    tr: Boolean(r.transportation),
-    csUpd: Boolean(r.cs_updated),
-    reapp: Boolean(r.reapproval),
-    by: r.rejected_by,
-    age: r.pending_days ?? 0,
-    csDocs: Boolean(r.cs_docs_pending),
-    cnfDocs: Boolean(r.cnf_docs_pending),
-    saved: Boolean(r.saved),
-    pol: r.pol,
-    fpod: r.fpod,
-    cont: r.containers,
-  }));
+  const ref = refDay(asOf);
+  const daysAgo = (value) => {
+    if (!value) return 0;
+    const d = dayjs(value);
+    return d.isValid() ? ref.diff(d.startOf("day"), "day") : 0;
+  };
+  const age = (value) => (Number.isFinite(Number(value)) && value !== null ? Number(value) : 0);
+  return asList(records)
+    .filter((r) => isObj(r) && hasId(r.id))
+    .map((r) => ({
+      id: r.id,
+      no: text(r.export_no) || "—",
+      customer: text(r.customer_name) || "—",
+      type: text(r.job_type),
+      carrier: text(r.carrier_name) || "—",
+      stage: text(r.stage),
+      d: daysAgo(r.created_date),
+      closed: daysAgo(r.closed_date),
+      savedD: daysAgo(r.last_saved_date),
+      exec: r.sales_executive_id,
+      execName: text(r.sales_executive_name),
+      route: routeFields(r),
+      tr: Boolean(r.transportation),
+      csUpd: Boolean(r.cs_updated),
+      reapp: Boolean(r.reapproval),
+      by: text(r.rejected_by),
+      age: age(r.pending_days),
+      csDocs: Boolean(r.cs_docs_pending),
+      cnfDocs: Boolean(r.cnf_docs_pending),
+      saved: Boolean(r.saved),
+      pol: text(r.pol),
+      fpod: text(r.fpod),
+      cont: text(r.containers),
+    }));
 };
 
 /** Cards, scope and labels for one dashboard view. */
@@ -136,7 +194,6 @@ export const roleConfig = (role) => {
       name: "Sales Executive",
       scopeLabel: "Showing only the bookings you created",
       listTitle: "My Bookings",
-      scope: (j) => j.exec === 0,
       cards: [
         card("total", "Total Bookings", "Submitted by you", "blue", isLive),
         card("pend", "Pending HOD Approval", "Waiting for Sales HOD", "orange", isStage("SP")),
@@ -153,7 +210,6 @@ export const roleConfig = (role) => {
       name: "Sales HOD",
       scopeLabel: "Showing bookings routed to you for approval",
       listTitle: "Approvals",
-      scope: (j) => j.shod === 0,
       cards: [
         card("total", "Total Requests", "All bookings routed to you", "blue", isLive),
         card("pend", "Pending With Me", "Waiting for your approval", "orange", isStage("SP")),
@@ -166,7 +222,7 @@ export const roleConfig = (role) => {
     };
 
   if (role === "cs") {
-    const upd = (j) => (j.stage === "SP" || j.stage === "LL") && !j.csUpd;
+    const upd = (j) => (j.stage === "SP" || j.stage === "LL" || j.stage === "CB") && !j.csUpd;
     const docs = isStage("CD");
     const ret = (j) => j.stage === "HR" || j.stage === "AR";
     const all = (j) => upd(j) || docs(j) || ret(j);
@@ -174,7 +230,6 @@ export const roleConfig = (role) => {
       name: "CS Team",
       scopeLabel: "Team view: all jobs handled by the CS Team",
       listTitle: "CS Team Jobs",
-      scope: isLive,
       cards: [
         card("total", "Total Requests", "All jobs received by CS", "blue", isLive),
         card("all", "Pending With CS Team", "Hover for breakdown", "orange", all, [
@@ -194,9 +249,8 @@ export const roleConfig = (role) => {
   if (role === "cnf")
     return {
       name: "CNF Team",
-      scopeLabel: "Team view: jobs where Transportation is ticked",
+      scopeLabel: "Team view: jobs the CNF Team is part of",
       listTitle: "CNF Team Jobs",
-      scope: (j) => isLive(j) && j.tr,
       cards: [
         card("total", "Total Requests", "All Transportation jobs", "blue", isLive),
         card("all", "Pending With CNF Team", "Load List to upload", "orange", isStage("LL")),
@@ -213,7 +267,6 @@ export const roleConfig = (role) => {
       name: "CS HOD",
       scopeLabel: "Showing jobs where you are the selected CS HOD",
       listTitle: "My Approvals",
-      scope: (j) => j.cshod === 0 && rank(j) >= 3.5,
       cards: [
         card("total", "Total Requests", "All jobs routed to you", "blue", isLive),
         card("pend", "Pending With Me", "Waiting for your approval", "orange", isStage("HP")),
@@ -228,7 +281,6 @@ export const roleConfig = (role) => {
     name: "Accounts",
     scopeLabel: "Team view: all jobs that have reached Accounts",
     listTitle: "Accounts Jobs",
-    scope: (j) => rank(j) >= 4.5,
     cards: [
       card("total", "Total Requests", "All jobs sent to Accounts", "blue", isLive),
       card("pend", "Pending With Accounts", "Record payment and approve", "orange", isStage("AP")),
@@ -246,7 +298,7 @@ const statusGroups = (role) => {
   if (role === "sales_exec")
     return [
       ["Pending HOD Approval", OR, inStages(["SP"])],
-      ["Approved, in process", BL, inStages(["LL", "CD", "HR", "HP", "AR", "AP", "PD"])],
+      ["Approved, in process", BL, inStages(["LL", "CB", "CD", "HR", "HP", "AR", "AP", "PD"])],
       ["Returned to Me", PU, inStages(["RT"])],
       ["Rejected", RD, inStages(["SR"])],
       ["Completed", GR, inStages(["DN"])],
@@ -271,7 +323,7 @@ const statusGroups = (role) => {
     ["Sales HOD Approval", OR, inStages(["SP"])],
     ["Returned to Sales Exec", PU, inStages(["RT"])],
     ["Load List (CNF)", BL, inStages(["LL"])],
-    ["Documents (CS)", BL, inStages(["CD", "HR", "AR"])],
+    ["Documents (CS)", BL, inStages(["CB", "CD", "HR", "AR"])],
     ["CS HOD Approval", OR, inStages(["HP"])],
     ["Accounts", BL, inStages(["AP"])],
     ["Pending Documents", OR, inStages(["PD"])],
@@ -283,7 +335,7 @@ const statusGroups = (role) => {
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 const dateHelpers = (asOf) => {
-  const ref = dayjs(asOf ?? undefined).startOf("day");
+  const ref = refDay(asOf);
   const day = (d) => ref.subtract(d, "day");
   return {
     year: ref.year(),
@@ -311,14 +363,16 @@ const jobRow = (j, role, fmt) => {
     tone = "pending";
   } else if (st === "RT") {
     pw = "Sales Executive";
-    status = `Rejected by ${j.by} Team`;
+    status = `Rejected by ${j.by || "CS / CNF"} Team`;
     tone = "bad";
   } else if (st === "SR") {
     pw = "Closed";
-    status = "Rejected by Sales HOD";
+    status = j.by === "SALES" ? "Closed by Sales Executive" : "Rejected by Sales HOD";
     tone = "bad";
   } else if (st === "LL") {
     pw = j.csUpd ? "CNF Team (Load List)" : "CNF Team (Load List) & CS Team";
+  } else if (st === "CB") {
+    pw = "CS Team (Booking)";
   } else if (st === "CD") {
     pw = "CS Team (Documents)";
   } else if (st === "HP") {
@@ -369,6 +423,7 @@ const jobRow = (j, role, fmt) => {
     fg: STATUS_TONES[tone][0],
     bg: STATUS_TONES[tone][1],
     since: final ? "—" : `${j.age} ${j.age === 1 ? "day" : "days"}`,
+    route: j.route,
   };
 };
 
@@ -447,7 +502,9 @@ const buildCarriers = (chartJobs, periodValue, limit) => {
 };
 
 /** Everything the page draws for the given jobs and UI state. */
-export const buildDashboard = (jobs, state, asOf) => {
+export const buildDashboard = (jobList, state, asOf, executiveList = []) => {
+  const jobs = asList(jobList);
+  const executives = asList(executiveList);
   const { role } = state;
   const cfg = roleConfig(role);
   const dates = dateHelpers(asOf);
@@ -456,7 +513,8 @@ export const buildDashboard = (jobs, state, asOf) => {
   const typeMatch = (j) => state.type === "ALL" || j.type === state.type;
   const execMatch = (j) => !isHod || state.exec === "ALL" || j.exec === Number(state.exec);
 
-  const scoped = jobs.filter(cfg.scope).filter((j) => typeMatch(j) && j.d <= per);
+  // `jobs` is already this view's jobs for this user (backend scope).
+  const scoped = jobs.filter((j) => typeMatch(j) && j.d <= per);
   const base = scoped.filter(execMatch);
   const count = (pred) => base.filter(pred).length;
 
@@ -492,14 +550,14 @@ export const buildDashboard = (jobs, state, asOf) => {
   const listPred = tab === "draft" ? draftCard.pred : subDef ? subDef.pred : active ? active.pred : isLive;
   const list = base
     .filter(listPred)
-    .filter((j) => !q || `${j.no} ${j.customer} ${j.carrier} sales executive ${j.exec + 1}`.toLowerCase().includes(q));
+    .filter((j) => !q || `${j.no} ${j.customer} ${j.carrier} ${j.execName}`.toLowerCase().includes(q));
   const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
   const page = Math.min(state.page, pages - 1);
   const rows = list.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE).map((j) => jobRow(j, role, dates.fmt));
   const from = list.length ? page * PAGE_SIZE + 1 : 0;
 
   // Charts ignore the search box and the page-level period; each has its own period.
-  const chartJobs = jobs.filter(cfg.scope).filter((j) => isLive(j) && typeMatch(j) && execMatch(j));
+  const chartJobs = jobs.filter((j) => isLive(j) && typeMatch(j) && execMatch(j));
   const trend = buildTrend(chartJobs, state.pT, dates);
   const status = buildStatus(chartJobs, state.pS, statusGroups(role));
   const carriers = buildCarriers(chartJobs, state.pC, 10);
@@ -507,12 +565,12 @@ export const buildDashboard = (jobs, state, asOf) => {
 
   const team = !isHod
     ? []
-    : [0, 1, 2].map((e) => {
-        const mine = scoped.filter((j) => j.exec === e);
+    : executives.map((e) => {
+        const mine = scoped.filter((j) => j.exec === e.id);
         const cnt = (stg) => mine.filter((j) => j.stage === stg).length;
         return {
-          exec: String(e),
-          name: `Sales Executive ${e + 1}`,
+          exec: String(e.id),
+          name: e.name,
           total: mine.filter(isLive).length,
           drafts: cnt("DR"),
           pending: cnt("SP"),

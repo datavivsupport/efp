@@ -1,15 +1,15 @@
 import Select from "./Select";
-import { EXECUTIVE_OPTIONS, JOB_TYPE_OPTIONS, PERIOD_OPTIONS } from "../dashboardModel";
+import { JOB_TYPE_OPTIONS, PERIOD_OPTIONS } from "../dashboardModel";
 import styles from "../DmsDashboard.module.css";
 
 /** Search, job type, period and (Sales HOD only) sales executive filters. */
-const DashboardFilters = ({ q, type, period, exec, isHod, onSearch, onType, onPeriod, onExec, onReset }) => (
+const DashboardFilters = ({ q, type, period, exec, isHod, execOptions, onSearch, onType, onPeriod, onExec, onReset }) => (
   <section className={`${styles.panel} ${styles.filters}`} aria-label="Filters">
     <input
       type="search"
       className={`${styles.ctl} ${styles.search}`}
       aria-label="Search jobs"
-      placeholder="Search export no, customer, carrier…"
+      placeholder="Search export no, customer, carrier, executive…"
       value={q}
       onChange={(e) => onSearch(e.target.value)}
     />
@@ -20,7 +20,7 @@ const DashboardFilters = ({ q, type, period, exec, isHod, onSearch, onType, onPe
         label="Sales executive"
         value={exec}
         onChange={onExec}
-        options={EXECUTIVE_OPTIONS}
+        options={execOptions}
         style={{ flex: "1 1 180px" }}
       />
     )}
