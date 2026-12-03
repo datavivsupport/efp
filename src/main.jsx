@@ -31,8 +31,8 @@ const SalesInput = lazy(() => import("./Components/SalesInput/SalesInput.jsx"));
 const ExportReport = lazy(() => import("./Components/ExportReport/Report.jsx"));
 const MFA = lazy(() => import("./pages/login/MFA.jsx"));
 const UpdateProfile = lazy(() => import("./pages/Profile/UpdateProfile.jsx"));
+const DmsDashboard = lazy(() => import("./Components/DmsDashboard/DmsDashboard.jsx"));
 
- 
 const authLoader = async () => {
   
   if (store.getState().auth.isAuthenticated) return null;
@@ -70,6 +70,7 @@ const router = createBrowserRouter([
       { path: "sales-input", element: <SalesInput /> },
       { path: "export-report", element: <ExportReport /> },
       { path: "profile", element: <UpdateProfile /> },
+      { path: "dms-dashboard", element: <DmsDashboard /> }
     ],
   },
   { path: "/login", element: <Login /> },

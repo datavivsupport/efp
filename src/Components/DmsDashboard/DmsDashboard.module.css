@@ -1,0 +1,543 @@
+/* Ported from the client prototype (EFP_DMS_Dashboard 1.html); scoped to .root. */
+
+.root {
+  font-family: "Maven Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: #f4f7fa;
+  color: #101828;
+  font-size: 14px;
+  min-height: 100vh;
+}
+
+.root *,
+.root *::before,
+.root *::after {
+  box-sizing: border-box;
+}
+
+.root button,
+.root select,
+.root input {
+  font-family: inherit;
+}
+
+.root button {
+  cursor: pointer;
+}
+
+.root button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.main {
+  max-width: 1560px;
+  margin: 0 auto;
+  padding: 14px 20px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.between {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.root h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.root h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.muted {
+  font-size: 13px;
+  color: #475467;
+}
+
+.small {
+  font-size: 12px;
+  color: #475467;
+}
+
+.panel {
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 1px 4px rgba(16, 24, 40, 0.08);
+  padding: 18px;
+}
+
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ---- controls ---- */
+
+.ctl {
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 14px;
+  color: #101828;
+}
+
+.ctlSm {
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.viewSelect {
+  min-width: 200px;
+  border-color: #17a2b8;
+  font-weight: 600;
+}
+
+.viewLabel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #344054;
+}
+
+.filters {
+  padding: 12px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.search {
+  flex: 2 1 260px;
+  min-width: 0;
+}
+
+.btn {
+  height: 44px;
+  padding: 0 18px;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  color: #344054;
+}
+
+.btnSm {
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btnTeal {
+  background: #17a2b8;
+  color: #fff;
+  border: 0;
+}
+
+.btnRow {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.btnDanger {
+  color: #b42318;
+}
+
+/* ---- summary cards ---- */
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 10px;
+}
+
+.card {
+  position: relative;
+  text-align: left;
+  color: #101828;
+  background: #fff;
+  border: 0;
+  border-top: 3px solid var(--c);
+  border-radius: 10px;
+  box-shadow: 0 1px 4px rgba(16, 24, 40, 0.08);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cardOn {
+  box-shadow: 0 0 0 2px #3b9ddd, 0 1px 4px rgba(16, 24, 40, 0.08);
+}
+
+.cardLabel {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #475467;
+}
+
+.cardNum {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.cardHint {
+  font-size: 11px;
+  color: #475467;
+}
+
+.tip {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: 100%;
+  margin-top: 6px;
+  z-index: 5;
+  min-width: 100%;
+  width: max-content;
+  max-width: 340px;
+  background: #101828;
+  color: #fff;
+  border-radius: 10px;
+  padding: 10px 12px;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  box-shadow: 0 6px 16px rgba(16, 24, 40, 0.25);
+}
+
+.card:hover .tip,
+.card:focus-visible .tip {
+  display: flex;
+}
+
+.tipRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.tip b {
+  font-weight: 700;
+}
+
+.tip small {
+  font-size: 11px;
+  color: #d0d5dd;
+}
+
+/* ---- charts ---- */
+
+.charts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+.charts > .panel {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chartControls {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.chartNote {
+  font-weight: 400;
+}
+
+.chart {
+  display: flex;
+  gap: 8px;
+}
+
+.yax {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #475467;
+  text-align: right;
+  min-width: 16px;
+}
+
+.plot {
+  flex-grow: 1;
+  min-width: 0;
+}
+
+.plotSvg {
+  width: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.xax {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #475467;
+  margin-top: 6px;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  font-size: 12px;
+  color: #344054;
+  margin-top: 6px;
+}
+
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.barName {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.barTrack {
+  flex-grow: 1;
+  height: 14px;
+  background: #f2f4f7;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.barTrack i {
+  display: block;
+  height: 100%;
+}
+
+.bar b {
+  flex: 0 0 26px;
+  text-align: right;
+}
+
+.bar em {
+  flex: 0 0 38px;
+  text-align: right;
+  color: #475467;
+  font-size: 12px;
+  font-style: normal;
+}
+
+.big {
+  padding: 22px;
+  gap: 14px;
+}
+
+.big h2 {
+  font-size: 20px;
+}
+
+.big .bar {
+  font-size: 15px;
+}
+
+.big .barTrack {
+  height: 22px;
+}
+
+/* ---- tabs, pills, table ---- */
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid #e4e9ef;
+}
+
+.tab {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  font-size: 15px;
+  font-weight: 600;
+  color: #475467;
+}
+
+.tabOn {
+  border-bottom-color: #17a2b8;
+  color: #0f7f93;
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pill {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid #17a2b8;
+  font-size: 13px;
+  font-weight: 600;
+  background: #fff;
+  color: #0f7f93;
+}
+
+.pillOn {
+  background: #17a2b8;
+  color: #fff;
+}
+
+.chipBtn {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid #b2ddff;
+  border-radius: 6px;
+  background: #eff8ff;
+  color: #175cd3;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pg {
+  width: 36px;
+  height: 36px;
+  border: 1px solid #d0d5dd;
+  border-radius: 6px;
+  background: #fff;
+  color: #344054;
+  font-size: 16px;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.table th {
+  background: #17a2b8;
+  color: #fff;
+  text-align: left;
+  padding: 11px 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.table th:first-child {
+  border-radius: 6px 0 0 0;
+}
+
+.table th:last-child {
+  border-radius: 0 6px 0 0;
+}
+
+.table td {
+  padding: 10px;
+  border-bottom: 1px solid #eef1f4;
+}
+
+.table td.nw {
+  white-space: nowrap;
+}
+
+.table td.act {
+  width: 1%;
+  white-space: nowrap;
+  padding: 6px 10px;
+}
+
+.w500 {
+  font-weight: 500;
+}
+
+.w600 {
+  font-weight: 600;
+}
+
+.pendingNum {
+  font-weight: 700;
+  color: #b54708;
+}
+
+.rowActions {
+  display: flex;
+  gap: 8px;
+}
+
+.chip {
+  font-size: 12px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+  background: #eff8ff;
+  color: #175cd3;
+}
+
+.statusChip {
+  font-weight: 600;
+}
+
+.empty {
+  padding: 28px;
+  text-align: center;
+  color: #475467;
+}
