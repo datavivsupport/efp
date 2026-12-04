@@ -969,6 +969,14 @@ const Approval = () => {
                       </Form.Item>
                     </Col>
                   )}
+                  {/* Agent entered at Sales Input, read-only (not in the save payload) */}
+                  {!isOthers && (
+                    <Col xs={24} md={6}>
+                      <Form.Item className={Styles.formLabel} label="Agent" name="agent">
+                        <Input placeholder="Agent" disabled />
+                      </Form.Item>
+                    </Col>
+                  )}
                   {!isOthers && (
                     <Col xs={24} md={6}>
                       <Form.Item className={Styles.formLabel} label="Commodity" name="commodity">

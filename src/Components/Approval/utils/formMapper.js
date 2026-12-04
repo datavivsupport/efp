@@ -13,6 +13,7 @@ export const mapJobToFormValues = (data) => ({
   contact_pic:            data.contact_pic,
   phone_no:               data.phone_no,
   email:                  data.email,
+  agent:                  data.agent,
   overseas_agent_name:    data.overseas_agent_name,
   commodity:              data.commodities?.map((c) => c.name).join(", "),
   port_of_loading:        data.port_of_loading,
