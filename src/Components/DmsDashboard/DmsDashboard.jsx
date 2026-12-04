@@ -250,7 +250,8 @@ const DmsDashboard = () => {
     setReloadKey((k) => k + 1);
   };
 
-  const viewJob = (row) => openInNewTab(jobPath(row, user));
+  /** As on the Approval dashboard's table: a draft opens in Sales Input, any other job by its route. */
+  const viewJob = (row) => openInNewTab(row.isDraft ? `/sales-input?id=${row.id}` : jobPath(row, user));
 
   const continueDraft = (draft) => openInNewTab(`/sales-input?id=${draft.id}`);
 
@@ -305,6 +306,7 @@ const DmsDashboard = () => {
         <ChartsSection
           trend={v.trend}
           status={v.status}
+          statusDetails={v.statusDetails}
           carriers={v.carriers}
           carriersAll={v.carriersAll}
           periods={{ pT: state.pT, pS: state.pS, pC: state.pC }}
@@ -312,7 +314,9 @@ const DmsDashboard = () => {
           modalKey={state.modal}
           onPeriod={(key, value) => update({ [key]: value })}
           onOpen={(modal) => update({ modal })}
-          onClose={() => update({ modal: "" })}
+          onClose={() => update({ modal: "", statusPick: "" })}
+          onStatusPick={(statusPick) => update({ statusPick })}
+          onViewJob={viewJob}
         />
 
         <section className={`${styles.panel} ${styles.col}`} style={{ gap: 12 }}>
@@ -334,14 +338,13 @@ const DmsDashboard = () => {
           {v.showJobs && (
             <JobsTable
               rows={v.rows}
-              empty={v.empty}
-              showing={v.showing}
+              page={v.page}
+              pageSize={v.pageSize}
               activeLabel={v.activeLabel}
               subs={v.subs}
               onClearCard={() => update({ card: "", sub: "", page: 0 })}
               onSub={(sub) => update({ sub, page: 0 })}
-              onPrev={() => update({ page: Math.max(0, v.page - 1) })}
-              onNext={() => update({ page: Math.min(v.pages - 1, v.page + 1) })}
+              onPage={(page, pageSize) => update({ page, pageSize })}
               onView={viewJob}
             />
           )}

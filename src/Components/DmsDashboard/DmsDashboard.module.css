@@ -98,17 +98,8 @@
   color: #101828;
 }
 
-.ctlSm {
-  height: 36px;
-  padding: 0 8px;
-  border-radius: 6px;
-  font-size: 13px;
-}
-
 .viewSelect {
   min-width: 200px;
-  border-color: #17a2b8;
-  font-weight: 600;
 }
 
 .viewLabel {
@@ -159,18 +150,6 @@
   color: #fff;
   border: 0;
 }
-
-.btnRow {
-  height: 34px;
-  padding: 0 14px;
-  border-radius: 6px;
-  font-size: 13px;
-}
-
-.btnDanger {
-  color: #b42318;
-}
-
 /* ---- summary cards ---- */
 
 .cards {
@@ -283,60 +262,218 @@
   font-weight: 400;
 }
 
-.chart {
+/* Chart title with its leading icon, as on the Approval dashboard. */
+.chartTitle {
   display: flex;
+  align-items: center;
   gap: 8px;
 }
 
-.yax {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  font-size: 11px;
-  color: #475467;
-  text-align: right;
-  min-width: 16px;
-}
-
-.plot {
-  flex-grow: 1;
-  min-width: 0;
-}
-
-.plotSvg {
-  width: 100%;
+/* Export Trends summary line, as on the Approval dashboard. */
+.trendMeta {
   display: block;
-  overflow: visible;
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: #6b7280;
 }
 
-.xax {
-  display: flex;
-  justify-content: space-between;
-  font-size: 11px;
-  color: #475467;
-  margin-top: 6px;
+.trendMeta b {
+  font-weight: 600;
 }
 
-.legend {
+/* Export Trends expanded, as on the Approval dashboard's "Export Trends — Detailed Data". */
+.detailTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.detailTitle span {
+  font-weight: 400;
+  color: #6b7280;
+}
+
+.detailLegend {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: 16px;
-  font-size: 12px;
-  color: #344054;
-  margin-top: 6px;
+  align-items: center;
+  gap: 24px;
+  padding: 8px 0;
+  border-top: 1px solid #f3f4f6;
+  border-bottom: 1px solid #f3f4f6;
 }
 
-.legend span {
+.detailLegend span {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #374151;
 }
 
-.legend i {
-  width: 12px;
-  height: 12px;
+.detailLegend i {
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
+  flex: none;
+}
+
+.detailLegend b {
+  font-weight: 700;
+}
+
+.detailPlot {
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid #f1f5f9;
+  border-radius: 8px;
+  padding: 8px;
+}
+
+.detailTable {
+  max-height: 280px;
+  overflow: auto;
+  border: 1px solid #f1f5f9;
+  border-radius: 8px;
+}
+
+.detailTable .strong {
+  font-weight: 600;
+  color: #1f2937;
+  white-space: nowrap;
+}
+
+.detailTable .dim {
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.detailTable td.num {
+  font-weight: 600;
+}
+
+.detailTable .noData {
+  padding: 24px;
+  text-align: center;
+  color: #94a3b8;
+}
+
+/* Status Distribution expanded: the status table (styled as .allCarriersTable) is clickable. */
+/* At most 9 statuses: shown in full, never scrolled. */
+.allCarriersTable.statusTable {
+  max-height: none;
+}
+
+.statusRow {
+  cursor: pointer;
+}
+
+.statusRow:hover td {
+  background: #eff8ff;
+}
+
+.statusRowOn td {
+  background: #e6f6f8;
+}
+
+.statusRowOn td:first-child {
+  box-shadow: inset 3px 0 0 #17a2b8;
+}
+
+.statusRowEmpty {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.statusRowEmpty:hover td {
+  background: transparent;
+}
+
+.statusDot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
+/* Top Carriers "View All", as on the Approval dashboard's "All Carriers". */
+.allCarriersCount {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.allCarriersPlot {
+  height: 380px;
+  overflow: auto;
+  border: 1px solid #f1f5f9;
+  border-radius: 8px;
+  padding: 8px;
+}
+
+.allCarriersTable {
+  max-height: 240px;
+  overflow: auto;
+  border: 1px solid #f1f5f9;
+  border-radius: 8px;
+}
+
+.allCarriersTable table,
+.detailTable table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.allCarriersTable th,
+.detailTable th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f8fafc;
+  text-align: left;
+  padding: 8px 14px;
+  color: #475569;
+  font-weight: 600;
+  white-space: nowrap;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.allCarriersTable td,
+.detailTable td {
+  padding: 7px 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.allCarriersTable tbody tr,
+.detailTable tbody tr {
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.allCarriersTable .num,
+.detailTable .num {
+  text-align: right;
+}
+
+.allCarriersTable .rank {
+  color: #94a3b8;
+}
+
+.allCarriersTable .carrierName {
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.allCarriersTable .jobs {
+  color: #17a2b8;
+  font-weight: 600;
+}
+
+.allCarriersTable .share {
+  color: #64748b;
 }
 
 .bar {
@@ -406,18 +543,19 @@
 
 .tab {
   min-height: 44px;
-  padding: 0 18px;
+  padding: 14px 18px;
   border: 0;
   border-bottom: 3px solid transparent;
   background: transparent;
   font-size: 15px;
-  font-weight: 600;
-  color: #475467;
+  font-weight: 700;
+  color: #3f4b58;
+  white-space: nowrap;
 }
 
 .tabOn {
-  border-bottom-color: #17a2b8;
-  color: #0f7f93;
+  border-bottom-color: #0e9fb3;
+  color: #0b8595;
 }
 
 .pills {
@@ -442,77 +580,34 @@
   color: #fff;
 }
 
-.chipBtn {
-  min-height: 34px;
-  padding: 0 12px;
-  border: 1px solid #b2ddff;
-  border-radius: 6px;
-  background: #eff8ff;
-  color: #175cd3;
+/*
+ * Commontable adds a second, mirrored scrollbar above every table (.top-scrollbar). The
+ * table's own scrollbar below is enough here, so that one is hidden on this page only.
+ */
+.root :global(.top-scrollbar) {
+  display: none;
+}
+
+/* Job list card filter chip, as on the Overview dashboard (EfpDashboard). */
+.filterChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 12px;
+  border-radius: 999px;
+  background: #e6f6f8;
+  color: #0b8595;
   font-size: 13px;
   font-weight: 600;
 }
 
-.pager {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.pg {
-  width: 36px;
-  height: 36px;
-  border: 1px solid #d0d5dd;
-  border-radius: 6px;
-  background: #fff;
-  color: #344054;
+.filterChip button {
+  border: 0;
+  background: transparent;
+  color: inherit;
   font-size: 16px;
-}
-
-.scroll {
-  overflow-x: auto;
-}
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-}
-
-.table th {
-  background: #17a2b8;
-  color: #fff;
-  text-align: left;
-  padding: 11px 10px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.table th:first-child {
-  border-radius: 6px 0 0 0;
-}
-
-.table th:last-child {
-  border-radius: 0 6px 0 0;
-}
-
-.table td {
-  padding: 10px;
-  border-bottom: 1px solid #eef1f4;
-}
-
-.table td.nw {
-  white-space: nowrap;
-}
-
-.table td.act {
-  width: 1%;
-  white-space: nowrap;
-  padding: 6px 10px;
-}
-
-.w500 {
-  font-weight: 500;
+  line-height: 1;
+  padding: 0 4px;
 }
 
 .w600 {
@@ -527,19 +622,6 @@
 .rowActions {
   display: flex;
   gap: 8px;
-}
-
-.chip {
-  font-size: 12px;
-  padding: 3px 8px;
-  border-radius: 4px;
-  white-space: nowrap;
-  background: #eff8ff;
-  color: #175cd3;
-}
-
-.statusChip {
-  font-weight: 600;
 }
 
 .empty {
@@ -648,9 +730,5 @@
   .bar {
     gap: 8px;
     font-size: 12px;
-  }
-  .pager {
-    width: 100%;
-    justify-content: space-between;
   }
 }

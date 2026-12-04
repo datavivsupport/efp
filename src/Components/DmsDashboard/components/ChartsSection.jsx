@@ -1,6 +1,8 @@
 import Select from "./Select";
-import { CarrierBars, StatusBars, TrendChart } from "./Charts";
-import { PERIOD_OPTIONS } from "../dashboardModel";
+import { AllCarriers, CarrierBars, StatusBars, TrendChart, TrendDetails } from "./Charts";
+import StatusDetails from "./StatusDetails";
+import { Icon } from "@iconify/react";
+import { CHART_COLORS, PERIOD_OPTIONS } from "../dashboardModel";
 import styles from "../DmsDashboard.module.css";
 
 const ExpandIcon = () => (
@@ -9,9 +11,10 @@ const ExpandIcon = () => (
   </svg>
 );
 
-const ChartHeader = ({ title, note, name, period, onPeriod, onExpand, expandText }) => (
+const ChartHeader = ({ title, icon, note, name, period, onPeriod, onExpand, expandText }) => (
   <div className={styles.between}>
-    <h2>
+    <h2 className={styles.chartTitle}>
+      {icon}
       {title}
       {note && <span className={`${styles.small} ${styles.chartNote}`}> {note}</span>}
     </h2>
@@ -21,7 +24,8 @@ const ChartHeader = ({ title, note, name, period, onPeriod, onExpand, expandText
         value={period}
         onChange={onPeriod}
         options={PERIOD_OPTIONS}
-        className={styles.ctlSm}
+        height={36}
+        style={{ width: 150 }}
       />
       <button type="button" className={`${styles.btn} ${styles.btnSm}`} aria-label={`Expand ${name}`} onClick={onExpand}>
         <ExpandIcon />
@@ -34,20 +38,41 @@ const ChartHeader = ({ title, note, name, period, onPeriod, onExpand, expandText
 /**
  * The three charts side by side, or one chart expanded to full width.
  * periods: { pT, pS, pC }; onPeriod(key, value); onOpen(modalKey); onClose().
+ * statusDetails (Status Distribution expanded only); onStatusPick(label); onViewJob(row).
  */
-const ChartsSection = ({ trend, status, carriers, carriersAll, periods, modal, modalKey, onPeriod, onOpen, onClose }) => {
+const ChartsSection = ({
+  trend,
+  status,
+  statusDetails,
+  carriers,
+  carriersAll,
+  periods,
+  modal,
+  modalKey,
+  onPeriod,
+  onOpen,
+  onClose,
+  onStatusPick,
+  onViewJob,
+}) => {
   if (modal) {
     return (
       <section className={`${styles.panel} ${styles.col} ${styles.big}`} aria-label="Expanded chart">
         <div className={styles.between}>
-          <h2>{modal.title}</h2>
+          <h2 className={styles.chartTitle}>
+            {modalKey === "trend" && <Icon icon="mdi:chart-line" color={CHART_COLORS.created} />}
+            {modalKey === "carriers" && <Icon icon="mdi:trophy-outline" color="#3b82f6" />}
+            {modalKey === "status" && <Icon icon="mdi:chart-pie" color="#10b981" />}
+            {modal.title}
+          </h2>
           <div className={styles.chartControls}>
             <Select
               label="Chart period"
               value={periods[modal.periodKey]}
               onChange={(v) => onPeriod(modal.periodKey, v)}
               options={PERIOD_OPTIONS}
-              className={styles.ctlSm}
+              height={36}
+        style={{ width: 150 }}
             />
             <button
               type="button"
@@ -59,18 +84,11 @@ const ChartsSection = ({ trend, status, carriers, carriersAll, periods, modal, m
             </button>
           </div>
         </div>
-        {modalKey === "trend" && <TrendChart trend={trend} height={420} />}
-        {modalKey === "status" && (
-          <div style={{ maxWidth: 900 }}>
-            <StatusBars status={status} labelWidth={220} />
-          </div>
+        {modalKey === "trend" && <TrendDetails trend={trend} />}
+        {modalKey === "status" && statusDetails && (
+          <StatusDetails details={statusDetails} onPick={onStatusPick} onView={onViewJob} />
         )}
-        {modalKey === "carriers" && (
-          <>
-            <div className={styles.muted}>All carriers, by number of jobs</div>
-            <CarrierBars carriers={carriersAll} labelWidth={160} />
-          </>
-        )}
+        {modalKey === "carriers" && <AllCarriers carriers={carriersAll} />}
       </section>
     );
   }
@@ -80,12 +98,13 @@ const ChartsSection = ({ trend, status, carriers, carriersAll, periods, modal, m
       <div className={`${styles.panel} ${styles.chartTrend}`}>
         <ChartHeader
           title={`Export Trends (${trend.unit})`}
+          icon={<Icon icon="mdi:chart-line" color={CHART_COLORS.created} />}
           name="Export Trends"
           period={periods.pT}
           onPeriod={(v) => onPeriod("pT", v)}
           onExpand={() => onOpen("trend")}
         />
-        <TrendChart trend={trend} height={190} />
+        <TrendChart trend={trend} height={320} />
       </div>
       <div className={styles.panel}>
         <ChartHeader

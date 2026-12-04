@@ -7,6 +7,7 @@ import dayjs from "../../dayjs-config";
  * view here filters jobs by "who I am" - that is the server's job.
  */
 
+/** Rows per page in the job list until the user picks another size. */
 export const PAGE_SIZE = 10;
 
 export const PERIOD_OPTIONS = [
@@ -21,6 +22,7 @@ export const JOB_TYPE_OPTIONS = [
   { value: "FORWARDING", label: "Forwarding" },
   { value: "LINER", label: "Liner" },
   { value: "CROSS TRADE", label: "Cross Trade" },
+  { value: "OTHERS", label: "Others" },
 ];
 
 /*
@@ -70,7 +72,7 @@ export const executiveOptions = (executives = []) => [
   ...asList(executives).map((e) => ({ value: String(e.id), label: e.name })),
 ];
 
-export const DEFAULT_PERIOD = "30";
+export const DEFAULT_PERIOD = "ALL";
 
 export const INITIAL_STATE = {
   role: "",
@@ -80,11 +82,13 @@ export const INITIAL_STATE = {
   period: DEFAULT_PERIOD,
   exec: "ALL",
   page: 0,
+  pageSize: PAGE_SIZE,
   sub: "",
   pT: DEFAULT_PERIOD,
   pS: DEFAULT_PERIOD,
   pC: DEFAULT_PERIOD,
   modal: "",
+  statusPick: "",
   tab: "list",
 };
 
@@ -99,16 +103,17 @@ const CARD_TONES = {
   purple: ["#7a5af8", "#ebe9fe"],
 };
 
-/** Status chip text / background. */
-const STATUS_TONES = {
-  pending: ["#b54708", "#fffaeb"],
-  ok: ["#067647", "#ecfdf3"],
-  bad: ["#b42318", "#fef3f2"],
-  info: ["#175cd3", "#eff8ff"],
-  mute: ["#475467", "#f2f4f7"],
+/** Worked-out status tone -> antd Tag colour; used only when the API sends no raw status. */
+const STATUS_TAGS = { pending: "warning", ok: "success", bad: "error", info: "processing", mute: "default" };
+
+/** The raw job status as the Approval dashboard's table shows it: [Tag colour, label]. */
+const approvalStatus = (status) => {
+  const color =
+    status === "approved" ? "success" : status === "submitted" ? "warning" : status === "draft" ? "default" : "error";
+  return [color, status === "submitted" ? "PENDING" : status.toUpperCase()];
 };
 
-export const CHART_COLORS = { created: "#6366f1", completed: "#12b76a", rejected: "#f04438", carrier: "#17a2b8" };
+export const CHART_COLORS = { created: "#6366f1", completed: "#10b981", rejected: "#ef4444", carrier: "#17a2b8" };
 
 /*
  * Stage codes
@@ -182,6 +187,12 @@ export const normalizeJobs = (records, asOf) => {
       pol: text(r.pol),
       fpod: text(r.fpod),
       cont: text(r.containers),
+      // As the API sends them, for the job table's Approval-dashboard columns (see jobRow).
+      rawStatus: text(r.status),
+      apiPendingWith: text(r.pending_with),
+      afsys: text(r.afsys_job_no),
+      bookingRef: text(r.booking_ref_no),
+      carrier2: text(r.carrier_name_2),
     }));
 };
 
@@ -332,96 +343,70 @@ const statusGroups = (role) => {
   ];
 };
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
 const dateHelpers = (asOf) => {
   const ref = refDay(asOf);
   const day = (d) => ref.subtract(d, "day");
-  return {
-    year: ref.year(),
-    fmt: (d) => day(d).format("DD-MM-YYYY"),
-    short: (d) => {
-      const t = day(d);
-      return `${String(t.date()).padStart(2, "0")} ${MONTHS[t.month()]}`;
-    },
-  };
+  return { day, fmt: (d) => day(d).format("DD-MM-YYYY") };
 };
 
-/** One table row: who the job is pending with and its status, as this view sees it. */
+/** One table row, as the Approval dashboard's table maps it (see the comment below). */
 const jobRow = (j, role, fmt) => {
-  let pw = "—";
+  // Status worked out per view - only used when the API sends no raw status.
   let status = "In Progress";
   let tone = "info";
   const st = j.stage;
   if (st === "DR") {
-    pw = role === "sales_exec" ? "Me (Draft)" : "Sales Executive (Draft)";
     status = "Draft";
     tone = "mute";
-  } else if (st === "SP") {
-    pw = j.csUpd ? "Sales HOD" : "Sales HOD & CS Team";
+  } else if (st === "SP" || st === "HP" || st === "AP") {
     status = "Pending";
     tone = "pending";
   } else if (st === "RT") {
-    pw = "Sales Executive";
     status = `Rejected by ${j.by || "CS / CNF"} Team`;
     tone = "bad";
   } else if (st === "SR") {
-    pw = "Closed";
     status = j.by === "SALES" ? "Closed by Sales Executive" : "Rejected by Sales HOD";
     tone = "bad";
-  } else if (st === "LL") {
-    pw = j.csUpd ? "CNF Team (Load List)" : "CNF Team (Load List) & CS Team";
-  } else if (st === "CB") {
-    pw = "CS Team (Booking)";
-  } else if (st === "CD") {
-    pw = "CS Team (Documents)";
-  } else if (st === "HP") {
-    pw = j.reapp ? "CS HOD (Re-approval)" : "CS HOD";
-    status = "Pending";
-    tone = "pending";
   } else if (st === "HR") {
-    pw = "CS Team (Correction)";
     status = "Rejected by CS HOD";
     tone = "bad";
-  } else if (st === "AP") {
-    pw = "Accounts";
-    status = "Pending";
-    tone = "pending";
   } else if (st === "AR") {
-    pw = "CS Team (Correction)";
     status = "Rejected by Accounts";
     tone = "bad";
   } else if (st === "PD") {
-    pw = j.csDocs && j.cnfDocs ? "CS/CNF (Pending Docs)" : j.csDocs ? "CS (Pending Docs)" : "CNF (Pending Docs)";
     status = "Pending Docs";
     tone = "pending";
   } else if (st === "DN") {
-    pw = "Completed";
     status = "Workflow Completed";
     tone = "ok";
   }
-  if (role === "sales_exec") {
-    if (st === "SP") pw = "Sales HOD";
-    else if (st === "RT") pw = "Me (Action needed)";
-    else if (st !== "DR" && st !== "SR" && st !== "DN") {
-      pw = "In Process";
-      status = "Approved";
-      tone = "ok";
-    }
+  if (role === "sales_exec" && !["SP", "RT", "DR", "SR", "DN"].includes(st)) {
+    status = "Approved";
+    tone = "ok";
   }
   const final = st === "DN" || st === "SR" || st === "DR";
+  // The job table maps its columns as the Approval dashboard's does: the API's raw status
+  // (the status worked out above is only a fallback if it is missing) and the API's Pending
+  // With text as it is - get_pending_with, the same value the Reports table shows.
+  const [statusColor, statusLabel] = j.rawStatus
+    ? approvalStatus(j.rawStatus)
+    : [STATUS_TAGS[tone], status.toUpperCase()];
   return {
     id: j.id,
-    no: j.no,
-    customer: j.customer,
+    no: st === "DR" ? "N/A (Draft)" : j.no,
+    isDraft: st === "DR",
+    // normalizeJobs shows a missing name as "—"; the table shows "-", as the Approval one does.
+    customer: j.customer === "—" ? "" : j.customer,
     type: j.type,
-    carrier: j.carrier,
+    carrier: j.carrier === "—" ? "" : j.carrier,
+    afsys: j.afsys,
+    bookingRef: j.bookingRef,
+    carrier2: j.carrier2,
     execName: j.execName,
     date: fmt(j.d),
-    pendingWith: pw,
-    status,
-    fg: STATUS_TONES[tone][0],
-    bg: STATUS_TONES[tone][1],
+    pendingWith: j.apiPendingWith,
+    status: statusLabel,
+    statusColor,
     since: final ? "—" : `${j.age} ${j.age === 1 ? "day" : "days"}`,
     route: j.route,
   };
@@ -429,44 +414,102 @@ const jobRow = (j, role, fmt) => {
 
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 
-/** Created / completed / rejected per day (or per week for 90+ days). */
-const buildTrend = (chartJobs, periodValue, { short, year }) => {
-  const p = periodDays(periodValue);
-  const span = Math.min(p, 90);
-  const weekly = span === 90;
-  const n = weekly ? 13 : span;
+/** A trend bucket's x-axis label, as on the Approval dashboard: "Nov 05", "Nov 05–11", "Nov 29 – Dec 05". */
+const bucketLabel = (from, to) => {
+  if (from.isSame(to, "day")) return from.format("MMM DD");
+  if (from.isSame(to, "month")) return `${from.format("MMM DD")}–${to.format("DD")}`;
+  return `${from.format("MMM DD")} – ${to.format("MMM DD")}`;
+};
+
+/** A trend bucket's dates for the detailed table: "05 Nov 2026", "05 Nov – 11 Nov 2026". */
+const bucketRange = (from, to) => {
+  if (from.isSame(to, "day")) return to.format("DD MMM YYYY");
+  if (from.isSame(to, "year")) return `${from.format("DD MMM")} – ${to.format("DD MMM YYYY")}`;
+  return `${from.format("DD MMM YYYY")} – ${to.format("DD MMM YYYY")}`;
+};
+
+/** The trend's chart and table data from its buckets ([from, to] days, oldest first) and counts. */
+const trendResult = (unit, buckets, labels, created, completed, rejected) => ({
+  unit,
+  range: buckets.length
+    ? `${buckets[0][0].format("DD MMM YYYY")} – ${buckets[buckets.length - 1][1].format("DD MMM YYYY")}`
+    : "",
+  nCreated: sum(created),
+  nCompleted: sum(completed),
+  nRejected: sum(rejected),
+  labels,
+  series: { created, completed, rejected },
+  // The detailed view's table: one row per bucket, oldest first.
+  rows: buckets.map(([from, to], i) => ({
+    label: labels[i],
+    range: bucketRange(from, to),
+    created: created[i],
+    completed: completed[i],
+    rejected: rejected[i],
+  })),
+});
+
+/** Counts each job into created / completed / rejected by bucket; bucketOf(daysAgo) -> index or -1. */
+const countTrend = (chartJobs, n, bucketOf) => {
   const created = new Array(n).fill(0);
   const completed = new Array(n).fill(0);
   const rejected = new Array(n).fill(0);
   const put = (arr, d) => {
-    const bucket = weekly ? Math.floor(d / 7) : d;
-    const i = n - 1 - bucket;
+    const i = bucketOf(d);
     if (i >= 0 && i < n) arr[i]++;
   };
-  chartJobs
-    .filter((j) => j.d <= p)
-    .forEach((j) => {
-      put(created, j.d);
-      if (j.stage === "DN") put(completed, j.closed);
-      if (j.stage === "SR" || j.stage === "RT") put(rejected, j.closed);
-    });
-  let yMax = Math.max(2, ...created, ...completed, ...rejected);
-  if (yMax % 2) yMax++;
-  const points = (a) =>
-    a.map((v, i) => `${((i / (n - 1)) * 100).toFixed(2)},${(100 - (v / yMax) * 100).toFixed(2)}`).join(" ");
-  return {
-    unit: weekly ? "Weekly" : "Daily",
-    range: `${short(span - 1)} – ${short(0)} ${year}`,
-    nCreated: sum(created),
-    nCompleted: sum(completed),
-    nRejected: sum(rejected),
-    yMax,
-    yMid: yMax / 2,
-    xLabels: [1, 0.75, 0.5, 0.25, 0].map((f) => short(Math.round((span - 1) * f))),
-    ptsCreated: points(created),
-    ptsCompleted: points(completed),
-    ptsRejected: points(rejected),
-  };
+  chartJobs.forEach((j) => {
+    put(created, j.d);
+    if (j.stage === "DN") put(completed, j.closed);
+    if (j.stage === "SR" || j.stage === "RT") put(rejected, j.closed);
+  });
+  return { created, completed, rejected };
+};
+
+/**
+ * "All": the whole history, one bucket per month - from the month of the oldest job to the
+ * current one (which runs up to asOf).
+ */
+const monthlyTrend = (chartJobs, { day }) => {
+  const ref = day(0);
+  const thisMonth = ref.startOf("month");
+  const oldestDays = chartJobs.reduce((m, j) => Math.max(m, j.d), 0);
+  const n = thisMonth.diff(day(oldestDays).startOf("month"), "month") + 1;
+  const first = thisMonth.subtract(n - 1, "month");
+  const { created, completed, rejected } = countTrend(chartJobs, n, (d) =>
+    d < 0 ? -1 : day(d).startOf("month").diff(first, "month"),
+  );
+  const buckets = Array.from({ length: n }, (_, i) => {
+    const from = first.add(i, "month");
+    const end = from.endOf("month").startOf("day");
+    return [from, end.isAfter(ref) ? ref : end];
+  });
+  const labels = buckets.map(([from]) => from.format("MMM YYYY"));
+  return trendResult("Monthly", buckets, labels, created, completed, rejected);
+};
+
+/**
+ * Created / completed / rejected per day (7 days, 1 month), per week (3 months) or per month
+ * (All), as the line chart's labels and series and the detailed view's table.
+ */
+const buildTrend = (chartJobs, periodValue, dates) => {
+  if (periodValue === "ALL") return monthlyTrend(chartJobs, dates);
+  const { day } = dates;
+  const span = Math.min(periodDays(periodValue), 90);
+  const weekly = span === 90;
+  const n = weekly ? 13 : span;
+  // Bucket i holds the jobs (n - 1 - i) days / weeks before asOf: days [b, b] or [7b, 7b + 6].
+  const { created, completed, rejected } = countTrend(
+    chartJobs.filter((j) => j.d <= periodDays(periodValue)),
+    n,
+    (d) => n - 1 - (weekly ? Math.floor(d / 7) : d),
+  );
+  const buckets = Array.from({ length: n }, (_, i) => {
+    const b = n - 1 - i;
+    return weekly ? [day(b * 7 + 6), day(b * 7)] : [day(b), day(b)];
+  });
+  const labels = buckets.map(([from, to]) => bucketLabel(from, to));
+  return trendResult(weekly ? "Weekly" : "Daily", buckets, labels, created, completed, rejected);
 };
 
 const buildStatus = (chartJobs, periodValue, groups) => {
@@ -486,6 +529,47 @@ const buildStatus = (chartJobs, periodValue, groups) => {
   };
 };
 
+const FINAL_STAGES = ["DN", "SR", "DR"];
+const daysText = (n) => `${n} ${n === 1 ? "day" : "days"}`;
+
+/**
+ * Status Distribution expanded: per status its jobs, share, average and oldest pending time,
+ * and the job rows of the picked status (`pick`, a status label; the first status with jobs
+ * when none is picked or the picked one is empty). Pending time counts only jobs still open.
+ */
+const buildStatusDetails = (chartJobs, periodValue, groups, pick, role, fmt) => {
+  const js = chartJobs.filter((j) => j.d <= periodDays(periodValue));
+  const total = js.length;
+  const rows = groups.map(([label, color, pred]) => {
+    const jobs = js.filter(pred);
+    const open = jobs.filter((j) => !FINAL_STAGES.includes(j.stage));
+    const oldest = open.reduce((a, j) => (!a || j.age > a.age ? j : a), null);
+    return {
+      label,
+      color,
+      jobs,
+      count: jobs.length,
+      share: `${total ? Math.round((jobs.length / total) * 100) : 0}%`,
+      avg: open.length ? daysText(Math.round(open.reduce((t, j) => t + j.age, 0) / open.length)) : "—",
+      oldest: oldest ? `${oldest.no} · ${daysText(oldest.age)}` : "—",
+    };
+  });
+  const picked = rows.find((r) => r.label === pick && r.count) || rows.find((r) => r.count) || null;
+  return {
+    total,
+    rows: rows.map((r) => ({
+      label: r.label,
+      color: r.color,
+      count: r.count,
+      share: r.share,
+      avg: r.avg,
+      oldest: r.oldest,
+      on: r.label === picked?.label,
+    })),
+    picked: picked ? { label: picked.label, rows: picked.jobs.map((j) => jobRow(j, role, fmt)) } : null,
+  };
+};
+
 const buildCarriers = (chartJobs, periodValue, limit) => {
   const by = {};
   chartJobs
@@ -498,7 +582,12 @@ const buildCarriers = (chartJobs, periodValue, limit) => {
     .sort((a, b) => b.count - a.count)
     .slice(0, limit);
   const max = top.length ? top[0].count : 1;
-  return top.map((k) => ({ ...k, width: `${((k.count / max) * 100).toFixed(0)}%` }));
+  const total = sum(Object.values(by));
+  return top.map((k) => ({
+    ...k,
+    width: `${((k.count / max) * 100).toFixed(0)}%`,
+    share: total ? Number(((k.count / total) * 100).toFixed(2)) : 0,
+  }));
 };
 
 /** Everything the page draws for the given jobs and UI state. */
@@ -551,17 +640,22 @@ export const buildDashboard = (jobList, state, asOf, executiveList = []) => {
   const list = base
     .filter(listPred)
     .filter((j) => !q || `${j.no} ${j.customer} ${j.carrier} ${j.execName}`.toLowerCase().includes(q));
-  const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
-  const page = Math.min(state.page, pages - 1);
-  const rows = list.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE).map((j) => jobRow(j, role, dates.fmt));
-  const from = list.length ? page * PAGE_SIZE + 1 : 0;
+  // The table pages the whole list itself; `page` is kept in range for the current list.
+  const pageSize = state.pageSize || PAGE_SIZE;
+  const page = Math.min(state.page, Math.max(0, Math.ceil(list.length / pageSize) - 1));
+  const rows = list.map((j) => jobRow(j, role, dates.fmt));
 
   // Charts ignore the search box and the page-level period; each has its own period.
   const chartJobs = jobs.filter((j) => isLive(j) && typeMatch(j) && execMatch(j));
   const trend = buildTrend(chartJobs, state.pT, dates);
   const status = buildStatus(chartJobs, state.pS, statusGroups(role));
+  // Worked out only while the Status Distribution is expanded.
+  const statusDetails =
+    state.modal === "status"
+      ? buildStatusDetails(chartJobs, state.pS, statusGroups(role), state.statusPick, role, dates.fmt)
+      : null;
   const carriers = buildCarriers(chartJobs, state.pC, 10);
-  const carriersAll = buildCarriers(chartJobs, state.pC, 99);
+  const carriersAll = buildCarriers(chartJobs, state.pC, Infinity);
 
   const team = !isHod
     ? []
@@ -604,9 +698,9 @@ export const buildDashboard = (jobList, state, asOf, executiveList = []) => {
   tabs.push({ id: "draft", label: `${role === "sales_exec" ? "My Drafts" : "In Draft"} (${count(draftCard.pred)})` });
 
   const modal = {
-    trend: { title: `Export Trends (${trend.unit})`, periodKey: "pT" },
-    status: { title: "Status Distribution", periodKey: "pS" },
-    carriers: { title: "Carriers Performance (All)", periodKey: "pC" },
+    trend: { title: "Export Trends — Detailed Data", periodKey: "pT" },
+    status: { title: "Status Distribution — Job Details", periodKey: "pS" },
+    carriers: { title: "Carrier Performance — All Carriers", periodKey: "pC" },
   }[state.modal];
 
   return {
@@ -623,11 +717,10 @@ export const buildDashboard = (jobList, state, asOf, executiveList = []) => {
     subs,
     rows,
     page,
-    pages,
-    empty: list.length === 0,
-    showing: `Showing ${from}–${Math.min(list.length, page * PAGE_SIZE + PAGE_SIZE)} of ${list.length} · Page ${page + 1} of ${pages}`,
+    pageSize,
     trend,
     status,
+    statusDetails,
     carriers,
     carriersAll,
     modal: modal || null,

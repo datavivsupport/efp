@@ -1,20 +1,19 @@
-import styles from "../DmsDashboard.module.css";
+import { Select as AntSelect } from "antd";
 
-/** Native select styled like the prototype. options: [{ value, label }] */
-const Select = ({ label, value, onChange, options, className = "", style }) => (
-  <select
+/**
+ * The app's antd Select, as on the Approval dashboard's chart filters (teal selected option
+ * from the app theme). `height` lines it up with the controls beside it: 44px in the filter
+ * bar and header, 36px next to a chart's expand button. options: [{ value, label }]
+ */
+const Select = ({ label, value, onChange, options, className = "", style, height = 44 }) => (
+  <AntSelect
     aria-label={label}
-    className={`${styles.ctl} ${className}`}
-    style={style}
+    className={className}
+    style={{ "--ant-select-height": `${height}px`, ...style }}
     value={value}
-    onChange={(e) => onChange(e.target.value)}
-  >
-    {options.map((o) => (
-      <option key={o.value} value={o.value}>
-        {o.label}
-      </option>
-    ))}
-  </select>
+    onChange={onChange}
+    options={options}
+  />
 );
 
 export default Select;
