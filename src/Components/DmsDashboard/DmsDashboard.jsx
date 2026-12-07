@@ -31,21 +31,6 @@ import {
 } from "./dashboardModel";
 import styles from "./DmsDashboard.module.css";
 
-const FONT_ID = "dms-dashboard-font";
-const FONT_URL = "https://fonts.googleapis.com/css2?family=Maven+Pro:wght@400;500;600;700&display=swap";
-
-/** The prototype's font, added once to <head>. */
-const useDashboardFont = () => {
-  useEffect(() => {
-    if (document.getElementById(FONT_ID)) return;
-    const link = document.createElement("link");
-    link.id = FONT_ID;
-    link.rel = "stylesheet";
-    link.href = FONT_URL;
-    document.head.appendChild(link);
-  }, []);
-};
-
 /*
  * The selected view is page state, not part of the URL. It is remembered per user for this
  * browser tab (sessionStorage), so a refresh stays on it; a closed tab starts from the
@@ -134,7 +119,6 @@ const failure = (err) => {
  * held inside the dashboard body (DashboardErrorBoundary) instead of reaching the app's root.
  */
 const DmsDashboard = () => {
-  useDashboardFont();
   const user = useSelector((s) => s.auth?.user);
   const location = useLocation();
   const navigate = useNavigate();

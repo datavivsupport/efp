@@ -12,6 +12,16 @@ Chart.register(...registerables);
  */
 const crispRatio = () => Math.max(2, window.devicePixelRatio || 1);
 
+/*
+ * Chart text in the page's own font and the app's text colours (src/index.css --dms-ink-2,
+ * --dms-label), set per chart so other pages' Chart.js defaults stay as they are.
+ */
+const INK = "#3f4b58";
+const LABEL = "#5a6672";
+const GRID = "#eef2f7";
+const textFont = (size, weight) => ({ family: getComputedStyle(document.body).fontFamily, size, weight });
+const TOOLTIP_FONTS = { titleFont: textFont(12, 600), bodyFont: textFont(12), footerFont: textFont(12, 600) };
+
 /* The trend chart looks like the Approval dashboard's (ApprovalDashboard buildTrendConfig). */
 const LINES = [
   { key: "created", label: "Created", color: CHART_COLORS.created },
@@ -57,11 +67,12 @@ const trendConfig = (labels, series, expanded) => ({
               pointStyle: "circle",
               boxWidth: 8,
               padding: 16,
-              color: "#374151",
-              font: { size: 12, weight: 500 },
+              color: INK,
+              font: textFont(12, 500),
             },
           },
       tooltip: {
+        ...TOOLTIP_FONTS,
         callbacks: {
           title: (items) => items[0]?.label ?? "",
           label: (item) => ` ${item.dataset.label}: ${item.formattedValue}`,
@@ -74,10 +85,10 @@ const trendConfig = (labels, series, expanded) => ({
     },
     scales: {
       x: {
-        grid: { color: "#f1f5f9" },
+        grid: { color: GRID },
         ticks: {
-          color: "#374151",
-          font: { size: 12, weight: 500 },
+          color: INK,
+          font: textFont(12, 500),
           maxRotation: expanded ? 45 : 0,
           minRotation: expanded ? 45 : 0,
           autoSkip: !expanded,
@@ -85,8 +96,8 @@ const trendConfig = (labels, series, expanded) => ({
       },
       y: {
         beginAtZero: true,
-        grid: { color: "#f1f5f9" },
-        ticks: { color: "#374151", font: { size: 12 }, precision: 0 },
+        grid: { color: GRID },
+        ticks: { color: INK, font: textFont(12), precision: 0 },
       },
     },
   },
@@ -276,6 +287,7 @@ export const AllCarriers = ({ carriers }) => {
         plugins: {
           legend: { display: false },
           tooltip: {
+            ...TOOLTIP_FONTS,
             callbacks: {
               title: (items) => items[0]?.label ?? "",
               label: (item) => ` ${item.formattedValue} jobs · ${carriers[item.dataIndex]?.share ?? 0}% of total`,
@@ -285,14 +297,14 @@ export const AllCarriers = ({ carriers }) => {
         scales: {
           x: {
             beginAtZero: true,
-            title: { display: true, text: "Jobs", color: "#475569", font: { size: 12, weight: 600 } },
-            grid: { color: "#f1f5f9" },
-            ticks: { color: "#374151", font: { size: 12 }, precision: 0 },
+            title: { display: true, text: "Jobs", color: LABEL, font: textFont(12, 600) },
+            grid: { color: GRID },
+            ticks: { color: INK, font: textFont(12), precision: 0 },
           },
           y: {
-            title: { display: true, text: "Carrier", color: "#475569", font: { size: 12, weight: 600 } },
+            title: { display: true, text: "Carrier", color: LABEL, font: textFont(12, 600) },
             grid: { display: false },
-            ticks: { color: "#374151", font: { size: 12 }, autoSkip: false },
+            ticks: { color: INK, font: textFont(12), autoSkip: false },
           },
         },
       },

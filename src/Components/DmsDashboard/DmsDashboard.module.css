@@ -1,14 +1,16 @@
 /*
- * Ported from the client prototype (EFP_DMS_Dashboard 1.html); scoped to .root.
- * Layout follows the app's other pages (ApprovalDashboard, Export Report): full width with a
- * 16px gutter on every screen size, the --dms-page background, and the app's breakpoints
+ * DMS dashboard, scoped to .root. Font, colours, radius and shadow come from the app itself:
+ * the page font (no font of its own), the --dms-* tokens in src/index.css, and the tones of the
+ * Overview dashboard. Panels look like the Approval page's sections: white card, light blue
+ * header band, teal icon tile.
+ * Layout: full width with a 16px gutter, the --dms-page background, and the app's breakpoints
  * (1200 / 1024 / 768 / 576) - see "Responsive" at the end.
  */
 
 .root {
-  font-family: "Maven Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: inherit;
   background: var(--dms-page, #f4f8fd);
-  color: #101828;
+  color: var(--dms-ink, #1f2a37);
   font-size: 14px;
   min-height: 100vh;
 }
@@ -37,7 +39,7 @@
 .main {
   max-width: 100%;
   margin: 0 auto;
-  padding: 24px 16px 40px;
+  padding: 20px 16px 40px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -54,30 +56,67 @@
 .root h1 {
   margin: 0;
   font-size: 22px;
-  font-weight: 600;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--dms-ink, #1f2a37);
 }
 
 .root h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 600;
+  color: var(--dms-ink, #1f2a37);
 }
 
 .muted {
   font-size: 13px;
-  color: #475467;
+  color: var(--dms-label, #5a6672);
 }
 
 .small {
   font-size: 12px;
-  color: #475467;
+  color: var(--dms-muted, #8a97a5);
 }
 
+/* A white card, as the app's other pages. --pad is its inner spacing (the header band uses it). */
 .panel {
+  --pad: 18px;
   background: #fff;
-  border-radius: 14px;
-  box-shadow: 0 1px 4px rgba(16, 24, 40, 0.08);
-  padding: 18px;
+  border: 1px solid var(--dms-line, #e7eef6);
+  border-radius: var(--dms-radius-lg, 10px);
+  box-shadow: var(--dms-shadow);
+  padding: var(--pad);
+}
+
+/* Panel header band, as the Approval page's section headers (EXPORT DETAILS ...). */
+.panelHead {
+  margin: calc(var(--pad) * -1) calc(var(--pad) * -1) 6px;
+  padding: 10px var(--pad);
+  min-height: 56px;
+  background: var(--dms-band, #eff8ff);
+  border-bottom: 1px solid var(--dms-band-border, #e1effa);
+  border-radius: var(--dms-radius-lg, 10px) var(--dms-radius-lg, 10px) 0 0;
+}
+
+.panelHead h2 {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.iconTile {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--dms-radius, 6px);
+  background: var(--dms-teal-grad, #17a2b8);
+  color: #fff;
+  font-size: 16px;
+  box-shadow: 0 2px 6px rgba(14, 124, 138, 0.25);
 }
 
 .col {
@@ -91,11 +130,22 @@
 .ctl {
   height: 44px;
   padding: 0 12px;
-  border: 1px solid #d0d5dd;
-  border-radius: 8px;
+  border: 1px solid var(--dms-border, #d9d9d9);
+  border-radius: var(--dms-radius, 6px);
   background: #fff;
   font-size: 14px;
-  color: #101828;
+  color: var(--dms-ink, #1f2a37);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.ctl:hover {
+  border-color: var(--dms-teal, #17a2b8);
+}
+
+.ctl:focus {
+  outline: none;
+  border-color: var(--dms-teal, #17a2b8);
+  box-shadow: 0 0 0 2px rgba(23, 162, 184, 0.15);
 }
 
 .viewSelect {
@@ -108,7 +158,7 @@
   gap: 10px;
   font-size: 13px;
   font-weight: 600;
-  color: #344054;
+  color: var(--dms-ink-2, #3f4b58);
 }
 
 .filters {
@@ -127,73 +177,93 @@
 .btn {
   height: 44px;
   padding: 0 18px;
-  border: 1px solid #d0d5dd;
-  border-radius: 8px;
+  border: 1px solid var(--dms-border, #d9d9d9);
+  border-radius: var(--dms-radius, 6px);
   background: #fff;
   font-size: 14px;
   font-weight: 600;
-  color: #344054;
+  color: var(--dms-ink-2, #3f4b58);
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--dms-teal, #17a2b8);
+  color: var(--dms-teal-dark, #0e7c8a);
 }
 
 .btnSm {
   height: 36px;
   padding: 0 10px;
-  border-radius: 6px;
   font-size: 13px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
 
+/* The app's primary button (index.css .ant-btn-primary). */
 .btnTeal {
-  background: #17a2b8;
+  background: var(--dms-teal-grad, #17a2b8);
   color: #fff;
   border: 0;
+  box-shadow: 0 2px 6px rgba(14, 124, 138, 0.25);
 }
+
+.btnTeal:hover:not(:disabled) {
+  background: var(--dms-teal-grad-hover, #1bb3cb);
+  color: #fff;
+}
+
 /* ---- summary cards ---- */
 
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
 }
 
 .card {
   position: relative;
   text-align: left;
-  color: #101828;
+  color: var(--dms-ink, #1f2a37);
   background: #fff;
-  border: 0;
+  border: 1px solid var(--dms-line, #e7eef6);
   border-top: 3px solid var(--c);
-  border-radius: 10px;
-  box-shadow: 0 1px 4px rgba(16, 24, 40, 0.08);
-  padding: 8px 10px;
+  border-radius: var(--dms-radius-lg, 10px);
+  box-shadow: var(--dms-shadow);
+  padding: 10px 12px 12px;
   display: flex;
   flex-direction: column;
   gap: 2px;
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(16, 42, 67, 0.1);
 }
 
 .cardOn {
-  box-shadow: 0 0 0 2px #3b9ddd, 0 1px 4px rgba(16, 24, 40, 0.08);
+  box-shadow: 0 0 0 2px var(--c), 0 4px 14px rgba(16, 42, 67, 0.1);
 }
 
 .cardLabel {
-  font-size: 10.5px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #475467;
+  color: var(--dms-label, #5a6672);
 }
 
 .cardNum {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 700;
-  line-height: 1.15;
+  line-height: 1.2;
+  color: var(--dms-ink, #1f2a37);
 }
 
 .cardHint {
-  font-size: 11px;
-  color: #475467;
+  font-size: 11.5px;
+  color: var(--dms-muted, #8a97a5);
 }
 
 .tip {
@@ -206,14 +276,14 @@
   min-width: 100%;
   width: max-content;
   max-width: min(340px, calc(100vw - 32px));
-  background: #101828;
+  background: var(--dms-ink, #1f2a37);
   color: #fff;
-  border-radius: 10px;
+  border-radius: var(--dms-radius-lg, 10px);
   padding: 10px 12px;
   flex-direction: column;
   gap: 6px;
   font-size: 13px;
-  box-shadow: 0 6px 16px rgba(16, 24, 40, 0.25);
+  box-shadow: 0 6px 16px rgba(16, 42, 67, 0.25);
 }
 
 .card:hover .tip,
@@ -233,7 +303,7 @@
 
 .tip small {
   font-size: 11px;
-  color: #d0d5dd;
+  color: #d9d9d9;
 }
 
 /* ---- charts ---- */
@@ -242,14 +312,14 @@
 .charts {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1.3fr) minmax(0, 1.4fr);
-  gap: 18px;
+  gap: 14px;
 }
 
 .charts > .panel {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .chartControls {
@@ -259,38 +329,39 @@
 }
 
 .chartNote {
-  font-weight: 400;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
-/* Chart title with its leading icon, as on the Approval dashboard. */
 .chartTitle {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
-/* Export Trends summary line, as on the Approval dashboard. */
+/* Export Trends summary line. */
 .trendMeta {
   display: block;
   margin-bottom: 12px;
   font-size: 12px;
-  color: #6b7280;
+  color: var(--dms-muted, #8a97a5);
 }
 
 .trendMeta b {
   font-weight: 600;
 }
 
-/* Export Trends expanded, as on the Approval dashboard's "Export Trends — Detailed Data". */
+/* Export Trends expanded ("Detailed Data"). */
 .detailTitle {
   font-size: 14px;
   font-weight: 600;
-  color: #1f2937;
+  color: var(--dms-ink, #1f2a37);
 }
 
 .detailTitle span {
   font-weight: 400;
-  color: #6b7280;
+  color: var(--dms-muted, #8a97a5);
 }
 
 .detailLegend {
@@ -299,8 +370,8 @@
   align-items: center;
   gap: 24px;
   padding: 8px 0;
-  border-top: 1px solid #f3f4f6;
-  border-bottom: 1px solid #f3f4f6;
+  border-top: 1px solid var(--dms-line, #e7eef6);
+  border-bottom: 1px solid var(--dms-line, #e7eef6);
 }
 
 .detailLegend span {
@@ -309,7 +380,7 @@
   gap: 8px;
   font-size: 14px;
   font-weight: 500;
-  color: #374151;
+  color: var(--dms-ink-2, #3f4b58);
 }
 
 .detailLegend i {
@@ -326,26 +397,26 @@
 .detailPlot {
   overflow-x: auto;
   overflow-y: hidden;
-  border: 1px solid #f1f5f9;
-  border-radius: 8px;
+  border: 1px solid var(--dms-line, #e7eef6);
+  border-radius: var(--dms-radius, 6px);
   padding: 8px;
 }
 
 .detailTable {
   max-height: 280px;
   overflow: auto;
-  border: 1px solid #f1f5f9;
-  border-radius: 8px;
+  border: 1px solid var(--dms-line, #e7eef6);
+  border-radius: var(--dms-radius, 6px);
 }
 
 .detailTable .strong {
   font-weight: 600;
-  color: #1f2937;
+  color: var(--dms-ink, #1f2a37);
   white-space: nowrap;
 }
 
 .detailTable .dim {
-  color: #64748b;
+  color: var(--dms-label, #5a6672);
   white-space: nowrap;
 }
 
@@ -356,7 +427,7 @@
 .detailTable .noData {
   padding: 24px;
   text-align: center;
-  color: #94a3b8;
+  color: var(--dms-muted, #8a97a5);
 }
 
 /* Status Distribution expanded: the status table (styled as .allCarriersTable) is clickable. */
@@ -370,7 +441,7 @@
 }
 
 .statusRow:hover td {
-  background: #eff8ff;
+  background: var(--dms-band, #eff8ff);
 }
 
 .statusRowOn td {
@@ -378,7 +449,7 @@
 }
 
 .statusRowOn td:first-child {
-  box-shadow: inset 3px 0 0 #17a2b8;
+  box-shadow: inset 3px 0 0 var(--dms-teal, #17a2b8);
 }
 
 .statusRowEmpty {
@@ -399,26 +470,26 @@
   vertical-align: middle;
 }
 
-/* Top Carriers "View All", as on the Approval dashboard's "All Carriers". */
+/* Top Carriers "View All". */
 .allCarriersCount {
   font-size: 14px;
   font-weight: 600;
-  color: #1f2937;
+  color: var(--dms-ink, #1f2a37);
 }
 
 .allCarriersPlot {
   height: 380px;
   overflow: auto;
-  border: 1px solid #f1f5f9;
-  border-radius: 8px;
+  border: 1px solid var(--dms-line, #e7eef6);
+  border-radius: var(--dms-radius, 6px);
   padding: 8px;
 }
 
 .allCarriersTable {
   max-height: 240px;
   overflow: auto;
-  border: 1px solid #f1f5f9;
-  border-radius: 8px;
+  border: 1px solid var(--dms-line, #e7eef6);
+  border-radius: var(--dms-radius, 6px);
 }
 
 .allCarriersTable table,
@@ -433,13 +504,13 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  background: #f8fafc;
+  background: var(--dms-band, #eff8ff);
   text-align: left;
   padding: 8px 14px;
-  color: #475569;
+  color: var(--dms-label, #5a6672);
   font-weight: 600;
   white-space: nowrap;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--dms-band-border, #e1effa);
 }
 
 .allCarriersTable td,
@@ -450,7 +521,7 @@
 
 .allCarriersTable tbody tr,
 .detailTable tbody tr {
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--dms-line, #e7eef6);
 }
 
 .allCarriersTable .num,
@@ -459,21 +530,21 @@
 }
 
 .allCarriersTable .rank {
-  color: #94a3b8;
+  color: var(--dms-muted, #8a97a5);
 }
 
 .allCarriersTable .carrierName {
   font-weight: 600;
-  color: #1f2937;
+  color: var(--dms-ink, #1f2a37);
 }
 
 .allCarriersTable .jobs {
-  color: #17a2b8;
+  color: var(--dms-teal-dark, #0e7c8a);
   font-weight: 600;
 }
 
 .allCarriersTable .share {
-  color: #64748b;
+  color: var(--dms-label, #5a6672);
 }
 
 .bar {
@@ -481,6 +552,7 @@
   align-items: center;
   gap: 10px;
   font-size: 13px;
+  color: var(--dms-ink-2, #3f4b58);
 }
 
 .barName {
@@ -491,37 +563,35 @@
 
 .barTrack {
   flex-grow: 1;
-  height: 14px;
-  background: #f2f4f7;
-  border-radius: 3px;
+  height: 12px;
+  background: #eef2f7;
+  border-radius: 999px;
   overflow: hidden;
 }
 
 .barTrack i {
   display: block;
   height: 100%;
+  border-radius: 999px;
 }
 
 .bar b {
   flex: 0 0 26px;
   text-align: right;
+  color: var(--dms-ink, #1f2a37);
 }
 
 .bar em {
   flex: 0 0 38px;
   text-align: right;
-  color: #475467;
+  color: var(--dms-muted, #8a97a5);
   font-size: 12px;
   font-style: normal;
 }
 
 .big {
-  padding: 22px;
+  --pad: 22px;
   gap: 14px;
-}
-
-.big h2 {
-  font-size: 20px;
 }
 
 .big .bar {
@@ -529,7 +599,7 @@
 }
 
 .big .barTrack {
-  height: 22px;
+  height: 18px;
 }
 
 /* ---- tabs, pills, table ---- */
@@ -538,24 +608,29 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  border-bottom: 1px solid #e4e9ef;
+  border-bottom: 1px solid var(--dms-line, #e7eef6);
 }
 
 .tab {
   min-height: 44px;
-  padding: 14px 18px;
+  padding: 12px 18px;
   border: 0;
   border-bottom: 3px solid transparent;
   background: transparent;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
-  color: #3f4b58;
+  color: var(--dms-label, #5a6672);
   white-space: nowrap;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.tab:hover {
+  color: var(--dms-teal-dark, #0e7c8a);
 }
 
 .tabOn {
-  border-bottom-color: #0e9fb3;
-  color: #0b8595;
+  border-bottom-color: var(--dms-teal, #17a2b8);
+  color: var(--dms-teal-dark, #0e7c8a);
 }
 
 .pills {
@@ -565,18 +640,24 @@
 }
 
 .pill {
-  min-height: 40px;
+  min-height: 36px;
   padding: 0 14px;
-  border-radius: 8px;
-  border: 1px solid #17a2b8;
+  border-radius: var(--dms-radius, 6px);
+  border: 1px solid var(--dms-teal, #17a2b8);
   font-size: 13px;
   font-weight: 600;
   background: #fff;
-  color: #0f7f93;
+  color: var(--dms-teal-dark, #0e7c8a);
+  transition: background 0.2s ease;
+}
+
+.pill:hover:not(.pillOn) {
+  background: var(--dms-teal-soft, #f2fafc);
 }
 
 .pillOn {
-  background: #17a2b8;
+  background: var(--dms-teal-grad, #17a2b8);
+  border-color: transparent;
   color: #fff;
 }
 
@@ -596,7 +677,7 @@
   padding: 4px 6px 4px 12px;
   border-radius: 999px;
   background: #e6f6f8;
-  color: #0b8595;
+  color: var(--dms-teal-dark, #0e7c8a);
   font-size: 13px;
   font-weight: 600;
 }
@@ -616,7 +697,7 @@
 
 .pendingNum {
   font-weight: 700;
-  color: #b54708;
+  color: #d97706;
 }
 
 .rowActions {
@@ -627,7 +708,7 @@
 .empty {
   padding: 28px;
   text-align: center;
-  color: #475467;
+  color: var(--dms-label, #5a6672);
 }
 
 /* ---- Responsive (breakpoints as on the app's other pages) ---- */
@@ -659,8 +740,7 @@
     font-size: 20px;
   }
   .panel {
-    padding: 14px;
-    border-radius: 12px;
+    --pad: 14px;
   }
   /* Header: the view picker takes the full row. */
   .viewLabel {
@@ -711,10 +791,10 @@
     font-size: 18px;
   }
   .root h2 {
-    font-size: 16px;
+    font-size: 15px;
   }
   .panel {
-    padding: 12px;
+    --pad: 12px;
   }
   .cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));

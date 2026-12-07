@@ -6,7 +6,7 @@ import { Icon } from "@iconify/react";
  * (ApprovalDashboard columns, drawn by Commontable). Plain helpers are in tableUtils.js.
  */
 
-export const Strong = ({ text }) => <span style={{ fontWeight: 600, color: "#1f2937" }}>{text || "-"}</span>;
+export const Strong = ({ text }) => <span style={{ fontWeight: 600, color: "var(--dms-ink, #1f2a37)" }}>{text || "-"}</span>;
 
 export const JobTypeTag = ({ type }) => (
   <Tag color={type === "OTHERS" ? "orange" : type === "LINER" ? "cyan" : "blue"}>{type || "N/A"}</Tag>

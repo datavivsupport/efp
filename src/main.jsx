@@ -34,7 +34,7 @@ const UpdateProfile = lazy(() => import("./pages/Profile/UpdateProfile.jsx"));
 const DmsDashboard = lazy(() => import("./Components/DmsDashboard/DmsDashboard.jsx"));
 
 const authLoader = async () => {
-  
+
   if (store.getState().auth.isAuthenticated) return null;
 
   try {
@@ -53,12 +53,12 @@ const router = createBrowserRouter([
     path: "/",
     element: <App />,
     loader: authLoader,
- 
+
     shouldRevalidate: () => false,
     errorElement: <ErrorFallback />,
     children: [
-      { index: true, element: <EfpDashboard /> },
-      { path: "dashboard", element: <EfpDashboard /> },
+      { index: true, element: <DmsDashboard /> },
+      { path: "dashboard1", element: <EfpDashboard /> },
       { path: "approval", element: <Approval /> },
       { path: "approval/:id/cs-update",       element: <CsUpdate /> },
       { path: "approval/:id/hod-review",      element: <HodReview /> },
@@ -70,7 +70,7 @@ const router = createBrowserRouter([
       { path: "sales-input", element: <SalesInput /> },
       { path: "export-report", element: <ExportReport /> },
       { path: "profile", element: <UpdateProfile /> },
-      { path: "dms-dashboard", element: <DmsDashboard /> }
+      { path: "dashboard", element: <DmsDashboard /> }
     ],
   },
   { path: "/login", element: <Login /> },
