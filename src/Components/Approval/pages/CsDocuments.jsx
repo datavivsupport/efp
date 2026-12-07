@@ -15,6 +15,7 @@ import { renderUserOption, renderUserLabel, userOptionLabel } from "../../Status
 import MultiFileViewer from "../../Viewer/MultiFileViewer";
 import ScrollSafeTooltip, { RemarksCell } from "../../ScrollSafeTooltip";
 import apiClient from "../../../api/apiclient";
+import { EFP_HODS_URL } from "../../../utils/efpAccess";
 import { uploadErrorMessage } from "../../../api/uploadError";
 import { deleteDocument } from "../../../utils/documentApi";
 import { computeUserRoles } from "../utils/roleUtils";
@@ -95,7 +96,7 @@ const FileChipList = ({ files, color = "blue", onRemove, onPreview, onRemarkChan
               <DocStatusTags file={file} isAdditional={additionalFiles.includes(file)} showStatus={showStatus} />
             </div>
             <Space>
-              {!isPending && <ScrollSafeTooltip title="Preview"><Button icon={<EyeOutlined />} type="link" size="small" onClick={() => onPreview(i)} /></ScrollSafeTooltip>}
+              {!isPending && <ScrollSafeTooltip title="Preview"><Button icon={<EyeOutlined />} type="link" size="small" disabled={false} data-preview onClick={() => onPreview(i)} /></ScrollSafeTooltip>}
               {canDeleteFile && !isDeleteLocked && !savedDocIds?.has(file.id) && <ScrollSafeTooltip title="Delete"><Button type="text" danger size="small" icon={<DeleteOutlined />} onClick={() => onRemove(i)} /></ScrollSafeTooltip>}
             </Space>
           </div>
@@ -466,7 +467,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
 
   /* Fetch CS HOD options */
   useEffect(() => {
-    apiClient.get("/accounts/liner/admin/users/hods/", { params: { department_group: "CS" } }).then((res) => {
+    apiClient.get(EFP_HODS_URL, { params: { department_group: "CS" } }).then((res) => {
       const data = res.data?.results ?? res.data ?? [];
       setCsHodOptions(data.map((item) => ({ value: String(item.id), label: userOptionLabel(item), isOnLeave: !!item.is_leave })));
     }).catch(() => { });

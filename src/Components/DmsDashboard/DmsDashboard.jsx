@@ -257,12 +257,7 @@ const DmsDashboard = () => {
       },
     });
 
-  const pickCard = (c) =>
-    update(
-      c.isDraft
-        ? { tab: c.on ? "list" : "draft", card: "", sub: "", page: 0 }
-        : { tab: "list", card: c.on ? "" : c.id, sub: "", page: 0 },
-    );
+  const pickCard = (c) => update({ tab: "list", card: c.on ? "" : c.id, sub: "", page: 0 });
 
   const reset = () => update(RESET_STATE);
 

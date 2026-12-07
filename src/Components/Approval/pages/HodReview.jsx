@@ -51,6 +51,7 @@ import CategorySelect from "../../SalesInput/Category";
 import MultiFileViewer from "../../Viewer/MultiFileViewer";
 import ScrollSafeTooltip, { RemarksCell } from "../../ScrollSafeTooltip";
 import apiClient from "../../../api/apiclient";
+import { EFP_HODS_URL } from "../../../utils/efpAccess";
 import { uploadErrorMessage } from "../../../api/uploadError";
 import { deleteDocument } from "../../../utils/documentApi";
 import Styles from "../Approval.module.css";
@@ -95,7 +96,7 @@ const FileChipList = ({ files, color = "blue", onRemove, onPreview, onRemarkChan
               )}
             </div>
             <Space>
-              <ScrollSafeTooltip title="Preview"><Button icon={<EyeOutlined />} type="link" size="small" onClick={() => onPreview(i)} /></ScrollSafeTooltip>
+              <ScrollSafeTooltip title="Preview"><Button icon={<EyeOutlined />} type="link" size="small" disabled={false} data-preview onClick={() => onPreview(i)} /></ScrollSafeTooltip>
               {canEditFile && !(lockSaved && file.id && !file.pending && file.is_saved !== false) && <ScrollSafeTooltip title="Delete"><Button type="text" danger size="small" icon={<DeleteOutlined />} onClick={() => onRemove(i)} /></ScrollSafeTooltip>}
             </Space>
           </div>
@@ -363,7 +364,7 @@ const HodReviewPage = ({ jobData: initialJobData, user }) => {
   }, [jobData, form]);
 
   useEffect(() => {
-    apiClient.get("/accounts/liner/admin/users/hods/").then((res) => {
+    apiClient.get(EFP_HODS_URL).then((res) => {
       const data = res.data?.results ?? res.data ?? [];
       setCsHodOptions(data.map((item) => ({ value: item.id, label: userOptionLabel(item), isOnLeave: !!item.is_leave })));
     }).catch(() => {});

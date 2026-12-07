@@ -41,6 +41,7 @@ import EquipmentTypeSelect from "./EquipmentType";
 import JobTypeSelect from "./JobTypeSelect";
 import TermsOfShipmentSelect from "./TermsOfShipmentSelect";
 import apiClient from "../../api/apiclient";
+import { EFP_HODS_URL } from "../../utils/efpAccess";
 import { deleteDocument } from "../../utils/documentApi";
 import { uploadErrorMessage } from "../../api/uploadError";
 import { renderUserOption, renderUserLabel, userOptionLabel } from "../StatusDot";
@@ -577,7 +578,7 @@ const SalesInput = () => {
       // 2. Staff Selection Data (Resilient)
       try {
         const [hodRes] = await Promise.all([
-          apiClient.get("/accounts/liner/admin/users/hods/"),
+          apiClient.get(EFP_HODS_URL),
         ]);
         const hodData = hodRes.data?.results ?? hodRes.data ?? [];
 

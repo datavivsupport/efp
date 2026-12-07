@@ -86,7 +86,7 @@ const FileChipList = ({ files, color = "blue", onRemove, onPreview, onRemarkChan
               }
             </div>
             <Space>
-              {!isPending && <ScrollSafeTooltip title="Preview"><Button icon={<EyeOutlined />} type="link" size="small" onClick={() => onPreview(i)} /></ScrollSafeTooltip>}
+              {!isPending && <ScrollSafeTooltip title="Preview"><Button icon={<EyeOutlined />} type="link" size="small" disabled={false} data-preview onClick={() => onPreview(i)} /></ScrollSafeTooltip>}
               {canEditFile && (!deleteLocked || isPending || (savedDocIds && !savedDocIds.has(file.id))) && <ScrollSafeTooltip title="Delete"><Button type="text" danger size="small" icon={<DeleteOutlined />} onClick={() => onRemove(i)} /></ScrollSafeTooltip>}
             </Space>
           </div>

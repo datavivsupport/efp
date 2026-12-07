@@ -60,6 +60,7 @@ import CategorySelect from "../../SalesInput/Category";
 import MultiFileViewer from "../../Viewer/MultiFileViewer";
 import ScrollSafeTooltip, { RemarksCell } from "../../ScrollSafeTooltip";
 import apiClient from "../../../api/apiclient";
+import { EFP_HODS_URL } from "../../../utils/efpAccess";
 import { uploadErrorMessage, uploadSucceededUiFailedMessage } from "../../../api/uploadError";
 import { deleteDocument } from "../../../utils/documentApi";
 import Styles from "../Approval.module.css";
@@ -110,7 +111,7 @@ const FileChipList = ({ files, color = "blue", onRemove, onPreview, onRemarkChan
               <DocStatusTags file={file} isAdditional={additionalFiles.includes(file)} showStatus={showStatus} />
             </div>
             <Space>
-              <ScrollSafeTooltip title="Preview"><Button icon={<EyeOutlined />} type="link" size="small" onClick={() => onPreview(i)} /></ScrollSafeTooltip>
+              <ScrollSafeTooltip title="Preview"><Button icon={<EyeOutlined />} type="link" size="small" disabled={false} data-preview onClick={() => onPreview(i)} /></ScrollSafeTooltip>
               {canDeleteFile && !lockedDocIds?.has(file.id) && <ScrollSafeTooltip title="Delete"><Button type="text" danger size="small" icon={<DeleteOutlined />} onClick={() => onRemove(i)} /></ScrollSafeTooltip>}
             </Space>
           </div>
@@ -541,7 +542,7 @@ const CsUpdatePage = ({ jobData: initialJobData, user }) => {
     // Cross Trade: CS HODs only (same list as the CS Documents stage) for the CS HOD dropdown.
     // Other job types keep the original request.
     const params = isCrossTrade ? { params: { department_group: "CS" } } : undefined;
-    apiClient.get("/accounts/liner/admin/users/hods/", params).then((res) => {
+    apiClient.get(EFP_HODS_URL, params).then((res) => {
       const data = res.data?.results ?? res.data ?? [];
       setCsHodOptions(data.map((item) => ({ value: String(item.id), label: userOptionLabel(item), isOnLeave: !!item.is_leave })));
     }).catch(() => {});

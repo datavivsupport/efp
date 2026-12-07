@@ -4,7 +4,8 @@ import { useSelector } from "react-redux";
 import { Spin, Result, Button } from "antd";
 import apiClient from "../../api/apiclient";
 import { computeUserRoles } from "./utils/roleUtils";
-import { APPROVAL_ROUTE_CONFIG } from "./approvalRouteConfig";
+import { APPROVAL_ROUTE_CONFIG, viewOnlyReason } from "./approvalRouteConfig";
+import ViewOnlyPage from "./ViewOnlyPage";
 
 
 const ProtectedApprovalRoute = ({ routeKey, children }) => {
@@ -12,7 +13,8 @@ const ProtectedApprovalRoute = ({ routeKey, children }) => {
   const navigate = useNavigate();
   const user = useSelector((state) => state.auth.user);
 
-  const [status, setStatus] = useState("loading"); // "loading" | "allowed" | "denied"
+  const [status, setStatus] = useState("loading"); // "loading" | "allowed" | "view-only" | "denied"
+  const [reason, setReason] = useState("");
   const [jobData, setJobData] = useState(null);
 
   useEffect(() => {
@@ -39,7 +41,13 @@ const ProtectedApprovalRoute = ({ routeKey, children }) => {
         const stageOk = config.allowedStages.includes(currentStage);
         const roleOk  = roles.isAdmin || config.check({ user, jobData: job, roles });
 
-        setStatus(stageOk && roleOk ? "allowed" : "denied");
+        if (stageOk && roleOk) {
+          setStatus("allowed");
+          return;
+        }
+        const viewOnly = stageOk ? viewOnlyReason({ routeKey, user, jobData: job, roles }) : null;
+        setReason(viewOnly || "");
+        setStatus(viewOnly ? "view-only" : "denied");
       } catch {
         setStatus("denied");
       }
@@ -69,6 +77,10 @@ const ProtectedApprovalRoute = ({ routeKey, children }) => {
         }
       />
     );
+  }
+
+  if (status === "view-only") {
+    return <ViewOnlyPage reason={reason}>{children({ jobData, user })}</ViewOnlyPage>;
   }
 
   // Pass jobData down so pages don't need to re-fetch

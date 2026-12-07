@@ -55,6 +55,7 @@ import { uploadFile } from "../Viewer/UploadUtil";
 import MultiFileViewer from "../Viewer/MultiFileViewer";
 import ScrollSafeTooltip, { RemarksCell } from "../ScrollSafeTooltip";
 import apiClient from "../../api/apiclient";
+import { EFP_HODS_URL } from "../../utils/efpAccess";
 import { uploadErrorMessage } from "../../api/uploadError";
 
 const { TextArea } = Input;
@@ -566,7 +567,7 @@ const Approval = () => {
     const fetchCsHodOptions = async () => {
       try {
         // Disabled/read-only field: fetch unscoped so the stored CS HOD always resolves.
-        const res = await apiClient.get("/accounts/liner/admin/users/hods/", { params: { all: true } });
+        const res = await apiClient.get(EFP_HODS_URL, { params: { all: true } });
         const data = res.data?.results ?? res.data ?? [];
         setCsHodOptions(data.map(item => ({
           value: String(item.id),

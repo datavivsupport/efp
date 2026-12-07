@@ -85,5 +85,7 @@ export const computeUserRoles = (user) => {
     isCNFHOD,
     hasAllowedRole,
     userFullName,
+    // EFP roles, when the user has any: these flags come from the roles alone (utils/efpAccess.js)
+    ...(user?.efp_access?.flags || {}),
   };
 };

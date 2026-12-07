@@ -201,12 +201,9 @@ export const normalizeJobs = (records, asOf) => {
 };
 
 /**
- * Team views that show no "In Draft" card. Their draft rule stays in roleConfig: the
- * "In Draft" tab still counts and lists with it.
+ * Cards, scope and labels for one dashboard view. The "draft" entry is not drawn as a card in
+ * any view (see buildDashboard): it holds the rule the drafts tab counts and lists with.
  */
-const NO_DRAFT_CARD_VIEWS = ["cs", "cnf", "cs_hod", "accounts"];
-
-/** Cards, scope and labels for one dashboard view. */
 export const roleConfig = (role) => {
   const done = card("done", "Completed", "Workflow completed", "teal", isStage("DN"));
 
@@ -601,20 +598,18 @@ export const buildDashboard = (jobList, state, asOf, executiveList = []) => {
   const draftCard = cfg.cards.find((c) => c.id === "draft");
   const tab = state.tab === "draft" || (state.tab === "team" && isHod) ? state.tab : "list";
 
-  const shownCards = NO_DRAFT_CARD_VIEWS.includes(role) ? cfg.cards.filter((c) => c.id !== "draft") : cfg.cards;
-  const cards = shownCards.map((c) => {
-    const isDraft = c.id === "draft";
-    return {
+  // Drafts have their own tab below, so no view shows them as a card.
+  const cards = cfg.cards
+    .filter((c) => c !== draftCard)
+    .map((c) => ({
       id: c.id,
       label: c.label,
       hint: c.hint,
       count: count(c.pred),
-      isDraft,
-      on: isDraft ? tab === "draft" : tab === "list" && state.card === c.id,
+      on: tab === "list" && state.card === c.id,
       tips: c.subs.map((x) => ({ label: x.label, count: count(x.pred) })),
       color: CARD_TONES[c.tone][0],
-    };
-  });
+    }));
 
   const active = tab === "list" ? cfg.cards.find((c) => c.id === state.card) : undefined;
   const subDef = active ? active.subs.find((x) => x.id === state.sub) : undefined;

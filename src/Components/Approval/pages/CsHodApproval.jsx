@@ -15,6 +15,7 @@ import { renderUserLabel, userOptionLabel } from "../../StatusDot";
 import MultiFileViewer from "../../Viewer/MultiFileViewer";
 import ScrollSafeTooltip, { RemarksCell } from "../../ScrollSafeTooltip";
 import apiClient from "../../../api/apiclient";
+import { EFP_HODS_URL } from "../../../utils/efpAccess";
 import { uploadErrorMessage } from "../../../api/uploadError";
 import { deleteDocument } from "../../../utils/documentApi";
 import { mapJobToFormValues, partitionDocuments } from "../utils/formMapper";
@@ -78,7 +79,7 @@ const FileChipList = ({ files = [], color = "blue", onRemove, onPreview, onRemar
               <Typography.Text style={{ minWidth: 0, whiteSpace: 'normal', wordBreak: 'break-word', overflowWrap: 'anywhere' }}>{file.name || file.file_name}</Typography.Text>
             </div>
             <Space size={0} style={{ flexShrink: 0 }}>
-              <ScrollSafeTooltip title="Preview"><Button icon={<EyeOutlined />} type="link" size="small" onClick={() => onPreview(i)} /></ScrollSafeTooltip>
+              <ScrollSafeTooltip title="Preview"><Button icon={<EyeOutlined />} type="link" size="small" disabled={false} data-preview onClick={() => onPreview(i)} /></ScrollSafeTooltip>
               {canEditFile && !(lockSaved && file.id && !file.pending && file.is_saved !== false) && <ScrollSafeTooltip title="Delete"><Button type="text" danger size="small" icon={<DeleteOutlined />} onClick={() => onRemove(i)} /></ScrollSafeTooltip>}
             </Space>
           </div>
@@ -255,7 +256,7 @@ const CsHodApprovalPage = ({ jobData: initialJob, user }) => {
   useEffect(() => {
     // Read-only display of the already-assigned CS HOD: fetch unscoped so the stored
     // user always resolves to a name, even if they fall outside the viewer's own group.
-    apiClient.get("/accounts/liner/admin/users/hods/", { params: { all: true } }).then((res) => {
+    apiClient.get(EFP_HODS_URL, { params: { all: true } }).then((res) => {
       const data = res.data?.results ?? res.data ?? [];
       setCsHodOptions(data.map((item) => ({ value: String(item.id), label: userOptionLabel(item), isOnLeave: !!item.is_leave })));
     }).catch(() => { });

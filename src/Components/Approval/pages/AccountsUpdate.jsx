@@ -39,7 +39,7 @@ const FileChipList = ({ files, onRemove, onPreview, onRemarkChange, disabled, us
               )}
             </div>
             <Space>
-              <ScrollSafeTooltip title="Preview"><Button icon={<EyeOutlined />} type="link" size="small" onClick={() => onPreview(i)} /></ScrollSafeTooltip>
+              <ScrollSafeTooltip title="Preview"><Button icon={<EyeOutlined />} type="link" size="small" disabled={false} data-preview onClick={() => onPreview(i)} /></ScrollSafeTooltip>
               {canEditFile && <ScrollSafeTooltip title="Delete"><Button type="text" danger size="small" icon={<DeleteOutlined />} onClick={() => onRemove(i)} /></ScrollSafeTooltip>}
             </Space>
           </div>
@@ -151,7 +151,7 @@ const FileListView = ({ files, onPreview, additionalFiles = [], showStatus = fal
     {files.length > 0 ? files.map((f, i) => (
       <div key={i} style={{ marginBottom: 6, padding: '6px 8px', border: '1px solid #f0f0f0', borderRadius: 4, backgroundColor: '#fafafa' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <Button type="link" size="small" icon={<Icon icon="mdi:file-document-outline" />} style={{ padding: 0 }} onClick={() => onPreview(files, i)}>
+          <Button type="link" size="small" icon={<Icon icon="mdi:file-document-outline" />} style={{ padding: 0 }} disabled={false} data-preview onClick={() => onPreview(files, i)}>
             {f.name || f.file_name}
           </Button>
           <DocStatusTags file={f} isAdditional={additionalFiles.includes(f)} showStatus={showStatus} />

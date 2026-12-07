@@ -1,5 +1,6 @@
 import { notification } from "antd";
 import axios from "axios";
+import { isBlockedByViewOnly } from "../utils/viewOnly";
 
 const variesError = ["/mfa", "/invoice-approval"];
 const isBookingDynamic = ["/booking/"];
@@ -145,6 +146,11 @@ apiClient.interceptors.request.use((config) => {
       __CANCEL__: true,
       message: "Blocked after logout",
     });
+  }
+
+  // A job page open view-only sends no changes
+  if (isBlockedByViewOnly(config)) {
+    return Promise.reject(new axios.CanceledError("View only", config));
   }
 
   if (!config.signal) {

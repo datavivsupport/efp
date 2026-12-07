@@ -6,6 +6,7 @@ import { createBrowserRouter, redirect, RouterProvider } from "react-router";
 import App from "./App.jsx";
 import FontSizeProvider from "./Components/FontSizeProvider.jsx";
 import apiClient from "./api/apiclient";
+import { withEfpAccess } from "./utils/efpAccess";
 import { setUser } from "./store/authSlice.js";
 import { store } from "./store/store.js";
 import { Provider } from "react-redux";
@@ -41,7 +42,7 @@ const authLoader = async () => {
     const res = await apiClient.get("/accounts/me", {
       withCredentials: true, // VERY IMPORTANT
     });
-    store.dispatch(setUser(res.data.data));
+    store.dispatch(setUser(await withEfpAccess(res.data.data)));
     return null; // user authenticated
   } catch {
     throw redirect("/login");

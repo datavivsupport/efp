@@ -1,0 +1,17 @@
+.banner {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  margin: 12px 16px;
+}
+
+/* Controls the page itself leaves enabled must not look usable either. */
+.page :global(.ant-btn:not([data-preview])),
+.page :global(.ant-upload),
+.page :global(.ant-upload) * {
+  cursor: not-allowed;
+}
+
+.page :global(.ant-btn:not(:disabled):not([data-preview])) {
+  opacity: 0.5;
+}

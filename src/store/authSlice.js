@@ -8,7 +8,10 @@ const authSlice = createSlice({
   },
   reducers: {
     setUser: (state, action) => {
-      state.user = action.payload;
+      const user = action.payload;
+      // A profile save sends the user without efp_access (set once at login, utils/efpAccess.js)
+      const keepAccess = user && user.efp_access === undefined && state.user?.id === user.id;
+      state.user = keepAccess ? { ...user, efp_access: state.user.efp_access } : user;
       state.isAuthenticated = true;
     },
     logout: (state) => {
