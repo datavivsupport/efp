@@ -22,24 +22,22 @@ const GRID = "#eef2f7";
 const textFont = (size, weight) => ({ family: getComputedStyle(document.body).fontFamily, size, weight });
 const TOOLTIP_FONTS = { titleFont: textFont(12, 600), bodyFont: textFont(12), footerFont: textFont(12, 600) };
 
-/* The trend chart looks like the Approval dashboard's (ApprovalDashboard buildTrendConfig). */
-const LINES = [
-  { key: "created", label: "Created", color: CHART_COLORS.created },
-  { key: "completed", label: "Completed", color: CHART_COLORS.completed },
-  { key: "rejected", label: "Rejected", color: CHART_COLORS.rejected },
-];
+/*
+ * The trend chart looks like the Approval dashboard's (ApprovalDashboard buildTrendConfig).
+ * Its lines are the view's cards (dashboardModel trendLines): label, colour and counts each.
+ */
 
 /**
  * expanded: the Approval dashboard's detailed view - bigger points, every date shown (tilted),
  * and no legend on the canvas (TrendDetails draws one, with totals, above the chart).
  */
-const trendConfig = (labels, series, expanded) => ({
+const trendConfig = (labels, lines, expanded) => ({
   type: "line",
   data: {
     labels,
-    datasets: LINES.map(({ key, label, color }) => ({
+    datasets: lines.map(({ label, color, data }) => ({
       label,
-      data: series[key],
+      data,
       borderColor: color,
       backgroundColor: color,
       pointBackgroundColor: color,
@@ -76,9 +74,10 @@ const trendConfig = (labels, series, expanded) => ({
         callbacks: {
           title: (items) => items[0]?.label ?? "",
           label: (item) => ` ${item.dataset.label}: ${item.formattedValue}`,
+          // The first line is the view's "Total ..." card: every job created in the bucket
           footer: (items) => {
-            const created = items.find((i) => i.dataset.label === "Created");
-            return created ? `Total created: ${created.formattedValue}` : "";
+            const total = items.find((i) => i.datasetIndex === 0);
+            return total ? `${total.dataset.label}: ${total.formattedValue}` : "";
           },
         },
       },
@@ -103,40 +102,40 @@ const trendConfig = (labels, series, expanded) => ({
   },
 });
 
-const LineChart = ({ labels, series, height, expanded }) => {
+const LineChart = ({ labels, lines, height, expanded }) => {
   const canvasRef = useRef(null);
   // The model hands over new arrays on every filter or search change: redraw only when the
   // numbers themselves change, so typing in the search box does not replay the animation.
-  const dataKey = JSON.stringify([labels, series]);
+  const dataKey = JSON.stringify([labels, lines]);
 
   useEffect(() => {
     if (!canvasRef.current) return undefined;
-    const chart = new Chart(canvasRef.current, trendConfig(labels, series, expanded));
+    const chart = new Chart(canvasRef.current, trendConfig(labels, lines, expanded));
     return () => chart.destroy();
-    // dataKey stands for labels and series (see above).
+    // dataKey stands for labels and lines (see above).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dataKey, expanded]);
 
   return (
     <div style={{ height, position: "relative" }}>
-      <canvas ref={canvasRef} role="img" aria-label="Jobs created, completed and rejected over the selected period" />
+      <canvas ref={canvasRef} role="img" aria-label="Jobs over the selected period, by card" />
     </div>
   );
 };
 
-/** Created / completed / rejected lines over the chart's own period. */
+/** The view's cards as lines over the chart's own period. */
 export const TrendChart = ({ trend, height }) => (
   <>
     <span className={styles.trendMeta}>
       {trend.range}
-      {" · "}
-      <b style={{ color: CHART_COLORS.created }}>{trend.nCreated} created</b>
-      {" · "}
-      <b style={{ color: CHART_COLORS.completed }}>{trend.nCompleted} completed</b>
-      {" · "}
-      <b style={{ color: CHART_COLORS.rejected }}>{trend.nRejected} rejected</b>
+      {trend.lines.map(({ key, label, color, total }) => (
+        <span key={key}>
+          {" · "}
+          <b style={{ color }}>{total} {label}</b>
+        </span>
+      ))}
     </span>
-    <LineChart labels={trend.labels} series={trend.series} height={height} />
+    <LineChart labels={trend.labels} lines={trend.lines} height={height} />
   </>
 );
 
@@ -148,7 +147,7 @@ const TREND_POINT_WIDTH = 90;
  * bucket's figures in a table.
  */
 export const TrendDetails = ({ trend }) => {
-  const totals = { created: trend.nCreated, completed: trend.nCompleted, rejected: trend.nRejected };
+  const { lines } = trend;
   return (
     <>
       <div>
@@ -161,11 +160,11 @@ export const TrendDetails = ({ trend }) => {
 
       {/* Legend lives outside the scroll area so it stays visible */}
       <div className={styles.detailLegend}>
-        {LINES.map(({ key, label, color }) => (
+        {lines.map(({ key, label, color, total }) => (
           <span key={key}>
             <i style={{ background: color }} />
             {label}
-            <b style={{ color }}>{totals[key]}</b>
+            <b style={{ color }}>{total}</b>
           </span>
         ))}
       </div>
@@ -173,7 +172,7 @@ export const TrendDetails = ({ trend }) => {
       {/* Scrolls horizontally once the buckets outgrow the width */}
       <div className={styles.detailPlot}>
         <div style={{ minWidth: Math.max(640, trend.labels.length * TREND_POINT_WIDTH) }}>
-          <LineChart labels={trend.labels} series={trend.series} height={400} expanded />
+          <LineChart labels={trend.labels} lines={lines} height={400} expanded />
         </div>
       </div>
 
@@ -184,9 +183,9 @@ export const TrendDetails = ({ trend }) => {
             <tr>
               <th>Period</th>
               <th>Date range</th>
-              <th className={styles.num}>Created</th>
-              <th className={styles.num}>Completed</th>
-              <th className={styles.num}>Rejected</th>
+              {lines.map(({ key, label }) => (
+                <th key={key} className={styles.num}>{label}</th>
+              ))}
             </tr>
           </thead>
           <tbody>
@@ -194,14 +193,14 @@ export const TrendDetails = ({ trend }) => {
               <tr key={row.label}>
                 <td className={styles.strong}>{row.label}</td>
                 <td className={styles.dim}>{row.range}</td>
-                <td className={styles.num} style={{ color: CHART_COLORS.created }}>{row.created}</td>
-                <td className={styles.num} style={{ color: CHART_COLORS.completed }}>{row.completed}</td>
-                <td className={styles.num} style={{ color: CHART_COLORS.rejected }}>{row.rejected}</td>
+                {lines.map(({ key, color }) => (
+                  <td key={key} className={styles.num} style={{ color }}>{row.counts[key]}</td>
+                ))}
               </tr>
             ))}
             {trend.rows.length === 0 && (
               <tr>
-                <td colSpan={5} className={styles.noData}>No export data for the selected period.</td>
+                <td colSpan={2 + lines.length} className={styles.noData}>No export data for the selected period.</td>
               </tr>
             )}
           </tbody>

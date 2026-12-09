@@ -439,59 +439,58 @@ const bucketRange = (from, to) => {
   return `${from.format("DD MMM YYYY")} – ${to.format("DD MMM YYYY")}`;
 };
 
+/** Line colours for a second card of a tone already used in the view (CS: two orange cards). */
+const EXTRA_LINE_COLORS = ["#ec4899", "#0ea5e9", "#84cc16", "#6366f1", "#f97316"];
+
+/**
+ * The trend's lines: one per card of the view, in card order and in the card's colour (a
+ * second card of the same tone takes the next EXTRA_LINE_COLORS colour). Drafts have their
+ * own tab, so the draft card has no line.
+ */
+const trendLines = (role) => {
+  const used = new Set();
+  let extra = 0;
+  return roleConfig(role)
+    .cards.filter((c) => c.id !== "draft")
+    .map((c) => {
+      let color = CARD_TONES[c.tone][0];
+      if (used.has(color)) color = EXTRA_LINE_COLORS[extra++ % EXTRA_LINE_COLORS.length];
+      used.add(color);
+      return { key: c.id, label: c.label, color, pred: c.pred };
+    });
+};
+
 /** The trend's chart and table data from its buckets ([from, to] days, oldest first) and counts. */
-const trendResult = (unit, buckets, labels, created, completed, rejected) => ({
+const trendResult = (unit, buckets, labels, lines, counts) => ({
   unit,
   range: buckets.length
     ? `${buckets[0][0].format("DD MMM YYYY")} – ${buckets[buckets.length - 1][1].format("DD MMM YYYY")}`
     : "",
-  nCreated: sum(created),
-  nCompleted: sum(completed),
-  nRejected: sum(rejected),
   labels,
-  series: { created, completed, rejected },
-  // The detailed view's table: one row per bucket, oldest first.
+  lines: lines.map(({ key, label, color }) => ({ key, label, color, data: counts[key], total: sum(counts[key]) })),
+  // The detailed view's table: one row per bucket, oldest first, a count per line.
   rows: buckets.map(([from, to], i) => ({
     label: labels[i],
     range: bucketRange(from, to),
-    created: created[i],
-    completed: completed[i],
-    rejected: rejected[i],
+    counts: Object.fromEntries(lines.map(({ key }) => [key, counts[key][i]])),
   })),
 });
 
 /**
- * The card whose jobs a view's trend draws as "Rejected", so the line adds up to that card:
- * Sales Executive "Returned to Me" (by CS / CNF); every other view its "Rejected By ..." card.
+ * Counts jobs into every line by bucket; bucketOf(daysAgo) -> index or -1. A job goes in the
+ * bucket it was created in and in every line whose card holds it today, so with the "All"
+ * period each line adds up to its card. inPeriod limits the lines to the jobs created in the period.
  */
-const rejectedCard = (role) => roleConfig(role).cards.find((c) => c.id === (role === "sales_exec" ? "ret" : "rej"));
-
-/**
- * When a rejected job was rejected: its latest rejection (the one that put it in its current
- * stage), else the API closed date.
- */
-const rejectedOn = (j) => (j.rejections && j.rejections.length ? j.rejections[j.rejections.length - 1].d : j.closed);
-
-/**
- * Counts jobs into created / completed / rejected by bucket; bucketOf(daysAgo) -> index or -1.
- * Rejected counts the jobs of the view's rejected card (rejectedCard) created in the period,
- * each on the day it was rejected. inPeriod limits all three to the jobs created in the period.
- */
-const countTrend = (chartJobs, n, bucketOf, role, inPeriod = () => true) => {
-  const created = new Array(n).fill(0);
-  const completed = new Array(n).fill(0);
-  const rejected = new Array(n).fill(0);
-  const isRejected = rejectedCard(role).pred;
-  const put = (arr, d) => {
-    const i = bucketOf(d);
-    if (i >= 0 && i < n) arr[i]++;
-  };
+const countTrend = (chartJobs, n, bucketOf, lines, inPeriod = () => true) => {
+  const counts = Object.fromEntries(lines.map(({ key }) => [key, new Array(n).fill(0)]));
   chartJobs.filter(inPeriod).forEach((j) => {
-    put(created, j.d);
-    if (j.stage === "DN") put(completed, j.closed);
-    if (isRejected(j)) put(rejected, rejectedOn(j));
+    const i = bucketOf(j.d);
+    if (i < 0 || i >= n) return;
+    lines.forEach(({ key, pred }) => {
+      if (pred(j)) counts[key][i]++;
+    });
   });
-  return { created, completed, rejected };
+  return counts;
 };
 
 /**
@@ -504,11 +503,12 @@ const monthlyTrend = (chartJobs, { day }, role) => {
   const oldestDays = chartJobs.reduce((m, j) => Math.max(m, j.d), 0);
   const n = thisMonth.diff(day(oldestDays).startOf("month"), "month") + 1;
   const first = thisMonth.subtract(n - 1, "month");
-  const { created, completed, rejected } = countTrend(
+  const lines = trendLines(role);
+  const counts = countTrend(
     chartJobs,
     n,
     (d) => (d < 0 ? -1 : day(d).startOf("month").diff(first, "month")),
-    role,
+    lines,
   );
   const buckets = Array.from({ length: n }, (_, i) => {
     const from = first.add(i, "month");
@@ -516,12 +516,12 @@ const monthlyTrend = (chartJobs, { day }, role) => {
     return [from, end.isAfter(ref) ? ref : end];
   });
   const labels = buckets.map(([from]) => from.format("MMM YYYY"));
-  return trendResult("Monthly", buckets, labels, created, completed, rejected);
+  return trendResult("Monthly", buckets, labels, lines, counts);
 };
 
 /**
- * Created / completed / rejected per day (7 days, 1 month), per week (3 months) or per month
- * (All), as the line chart's labels and series and the detailed view's table.
+ * The view's cards as lines per day (7 days, 1 month), per week (3 months) or per month (All),
+ * as the line chart's labels and lines and the detailed view's table.
  */
 const buildTrend = (chartJobs, periodValue, dates, role) => {
   if (periodValue === "ALL") return monthlyTrend(chartJobs, dates, role);
@@ -529,12 +529,13 @@ const buildTrend = (chartJobs, periodValue, dates, role) => {
   const span = Math.min(periodDays(periodValue), 90);
   const weekly = span === 90;
   const n = weekly ? 13 : span;
+  const lines = trendLines(role);
   // Bucket i holds the jobs (n - 1 - i) days / weeks before asOf: days [b, b] or [7b, 7b + 6].
-  const { created, completed, rejected } = countTrend(
+  const counts = countTrend(
     chartJobs,
     n,
     (d) => n - 1 - (weekly ? Math.floor(d / 7) : d),
-    role,
+    lines,
     (j) => j.d <= periodDays(periodValue),
   );
   const buckets = Array.from({ length: n }, (_, i) => {
@@ -542,7 +543,7 @@ const buildTrend = (chartJobs, periodValue, dates, role) => {
     return weekly ? [day(b * 7 + 6), day(b * 7)] : [day(b), day(b)];
   });
   const labels = buckets.map(([from, to]) => bucketLabel(from, to));
-  return trendResult(weekly ? "Weekly" : "Daily", buckets, labels, created, completed, rejected);
+  return trendResult(weekly ? "Weekly" : "Daily", buckets, labels, lines, counts);
 };
 
 const buildStatus = (chartJobs, periodValue, groups) => {
