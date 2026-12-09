@@ -577,8 +577,9 @@ const SalesInput = () => {
 
       // 2. Staff Selection Data (Resilient)
       try {
+        // Only users holding the EFP role "Sales HOD", for every job type
         const [hodRes] = await Promise.all([
-          apiClient.get(EFP_HODS_URL),
+          apiClient.get(EFP_HODS_URL, { params: { role: "sales_hod" } }),
         ]);
         const hodData = hodRes.data?.results ?? hodRes.data ?? [];
 

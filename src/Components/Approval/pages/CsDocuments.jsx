@@ -465,9 +465,9 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
   const history = initialJob?.approval_history || [];
   const ad = initialJob?.approval_details || {};
 
-  /* Fetch CS HOD options */
+  /* Fetch CS HOD options: only users holding the EFP role "CS HOD", for every job type */
   useEffect(() => {
-    apiClient.get(EFP_HODS_URL, { params: { department_group: "CS" } }).then((res) => {
+    apiClient.get(EFP_HODS_URL, { params: { role: "cs_hod" } }).then((res) => {
       const data = res.data?.results ?? res.data ?? [];
       setCsHodOptions(data.map((item) => ({ value: String(item.id), label: userOptionLabel(item), isOnLeave: !!item.is_leave })));
     }).catch(() => { });

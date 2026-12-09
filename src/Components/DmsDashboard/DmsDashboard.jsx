@@ -8,7 +8,6 @@ import SummaryCards from "./components/SummaryCards";
 import ChartsSection from "./components/ChartsSection";
 import JobsTable from "./components/JobsTable";
 import DraftsTable from "./components/DraftsTable";
-import TeamActivityTable from "./components/TeamActivityTable";
 import ErrorPanel from "./components/ErrorPanel";
 import DashboardErrorBoundary from "./components/DashboardErrorBoundary";
 import { resolveApprovalRoute } from "../Approval/utils/resolveApprovalRoute";
@@ -193,7 +192,7 @@ const DmsDashboard = () => {
   const built = useMemo(() => {
     if (!role) return null;
     try {
-      return { v: buildDashboard(source.jobs, state, source.asOf, source.executives), error: null };
+      return { v: buildDashboard(source.jobs, state, source.asOf), error: null };
     } catch (err) {
       console.error("DMS dashboard: could not build the view", err);
       return { v: null, error: DRAW_ERROR };
@@ -328,15 +327,7 @@ const DmsDashboard = () => {
             />
           )}
 
-          {v.showDrafts && <DraftsTable drafts={v.drafts} onContinue={continueDraft} onDelete={confirmDeleteDraft} />}
-
-          {v.showTeam && (
-            <TeamActivityTable
-              team={v.team}
-              onViewJobs={(exec) => update({ exec, tab: "list", card: "", sub: "", page: 0 })}
-            />
-          )}
-        </section>
+          {v.showDrafts && <DraftsTable drafts={v.drafts} onContinue={continueDraft} onDelete={confirmDeleteDraft} />}        </section>
       </DashboardErrorBoundary>
     );
   };

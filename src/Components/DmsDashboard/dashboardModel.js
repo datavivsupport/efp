@@ -122,7 +122,6 @@ export const CHART_COLORS = { created: "#6366f1", completed: "#10b981", rejected
  * AR rejected by Accounts · AP pending Accounts · PD pending documents · DN completed
  */
 const STAGE_RANK = { DR: -1, SR: 0, SP: 1, RT: 1, LL: 2, CB: 2, CD: 3, HR: 3.5, HP: 4, AR: 4.5, AP: 5, PD: 6, DN: 7 };
-const APPROVED_STAGES = ["LL", "CB", "CD", "HR", "HP", "AR", "AP", "PD", "DN"];
 
 const rank = (j) => STAGE_RANK[j.stage];
 const isLive = (j) => j.stage !== "DR";
@@ -337,16 +336,21 @@ const statusGroups = (role) => {
       ["Pending Documents", BL, inStages(["PD"])],
       ["Completed", GR, inStages(["DN"])],
     ];
+  // CS / CNF: a CS HOD rejection comes back to these teams, so it gets its own row in place
+  // of the Sales HOD's (and leaves "Documents (CS)" so it is not counted twice).
+  const teamView = role === "cs" || role === "cnf";
   return [
     ["Sales HOD Approval", OR, inStages(["SP"])],
     ["Returned to Sales Exec", PU, inStages(["RT"])],
     ["Load List (CNF)", BL, inStages(["LL"])],
-    ["Documents (CS)", BL, inStages(["CB", "CD", "HR", "AR"])],
+    ["Documents (CS)", BL, inStages(teamView ? ["CB", "CD", "AR"] : ["CB", "CD", "HR", "AR"])],
     ["CS HOD Approval", OR, inStages(["HP"])],
     ["Accounts", BL, inStages(["AP"])],
     ["Pending Documents", OR, inStages(["PD"])],
     ["Completed", GR, inStages(["DN"])],
-    ["Rejected by Sales HOD", RD, inStages(["SR"])],
+    teamView
+      ? ["Rejected by CS HOD", RD, inStages(["HR"])]
+      : ["Rejected by Sales HOD", RD, inStages(["SR"])],
   ];
 };
 
@@ -579,9 +583,8 @@ const buildCarriers = (chartJobs, periodValue, limit) => {
 };
 
 /** Everything the page draws for the given jobs and UI state. */
-export const buildDashboard = (jobList, state, asOf, executiveList = []) => {
+export const buildDashboard = (jobList, state, asOf) => {
   const jobs = asList(jobList);
-  const executives = asList(executiveList);
   const { role } = state;
   const cfg = roleConfig(role);
   const dates = dateHelpers(asOf);
@@ -596,7 +599,7 @@ export const buildDashboard = (jobList, state, asOf, executiveList = []) => {
   const count = (pred) => base.filter(pred).length;
 
   const draftCard = cfg.cards.find((c) => c.id === "draft");
-  const tab = state.tab === "draft" || (state.tab === "team" && isHod) ? state.tab : "list";
+  const tab = state.tab === "draft" ? state.tab : "list";
 
   // Drafts have their own tab below, so no view shows them as a card.
   const cards = cfg.cards
@@ -639,24 +642,6 @@ export const buildDashboard = (jobList, state, asOf, executiveList = []) => {
   const carriers = buildCarriers(chartJobs, state.pC, 10);
   const carriersAll = buildCarriers(chartJobs, state.pC, Infinity);
 
-  const team = !isHod
-    ? []
-    : executives.map((e) => {
-        const mine = scoped.filter((j) => j.exec === e.id);
-        const cnt = (stg) => mine.filter((j) => j.stage === stg).length;
-        return {
-          exec: String(e.id),
-          name: e.name,
-          total: mine.filter(isLive).length,
-          drafts: cnt("DR"),
-          pending: cnt("SP"),
-          approved: mine.filter((j) => APPROVED_STAGES.includes(j.stage)).length,
-          rejected: cnt("SR"),
-          returned: cnt("RT"),
-          completed: cnt("DN"),
-        };
-      });
-
   const drafts =
     role !== "sales_exec"
       ? []
@@ -675,9 +660,10 @@ export const buildDashboard = (jobList, state, asOf, executiveList = []) => {
             saved: dates.fmt(j.savedD),
           }));
 
-  const tabs = [{ id: "list", label: `${cfg.listTitle} (${count(isLive)})` }];
-  if (isHod) tabs.push({ id: "team", label: "Sales Team Activity" });
-  tabs.push({ id: "draft", label: `${role === "sales_exec" ? "My Drafts" : "In Draft"} (${count(draftCard.pred)})` });
+  const tabs = [
+    { id: "list", label: `${cfg.listTitle} (${count(isLive)})` },
+    { id: "draft", label: `${role === "sales_exec" ? "My Drafts" : "In Draft"} (${count(draftCard.pred)})` },
+  ];
 
   const modal = {
     trend: { title: "Export Trends — Detailed Data", periodKey: "pT" },
@@ -693,7 +679,6 @@ export const buildDashboard = (jobList, state, asOf, executiveList = []) => {
     tabs: tabs.map((t) => ({ ...t, on: t.id === tab })),
     showJobs: tab === "list" || (tab === "draft" && role !== "sales_exec"),
     showDrafts: tab === "draft" && role === "sales_exec",
-    showTeam: tab === "team",
     cards,
     activeLabel: active ? active.label : "",
     subs,
@@ -705,7 +690,6 @@ export const buildDashboard = (jobList, state, asOf, executiveList = []) => {
     carriers,
     carriersAll,
     modal: modal || null,
-    team,
     drafts,
   };
 };

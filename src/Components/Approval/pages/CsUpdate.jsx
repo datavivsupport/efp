@@ -539,14 +539,12 @@ const CsUpdatePage = ({ jobData: initialJobData, user }) => {
   }, [jobData, form]);
 
   useEffect(() => {
-    // Cross Trade: CS HODs only (same list as the CS Documents stage) for the CS HOD dropdown.
-    // Other job types keep the original request.
-    const params = isCrossTrade ? { params: { department_group: "CS" } } : undefined;
-    apiClient.get(EFP_HODS_URL, params).then((res) => {
+    // CS HOD dropdown: only users holding the EFP role "CS HOD", for every job type
+    apiClient.get(EFP_HODS_URL, { params: { role: "cs_hod" } }).then((res) => {
       const data = res.data?.results ?? res.data ?? [];
       setCsHodOptions(data.map((item) => ({ value: String(item.id), label: userOptionLabel(item), isOnLeave: !!item.is_leave })));
     }).catch(() => {});
-  }, [isCrossTrade]);
+  }, []);
 
   /* ── Handlers ── */
   const getCommonPayload = (values) => {

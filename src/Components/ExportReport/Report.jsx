@@ -23,6 +23,9 @@ const EMPTY_FILTERS = {
   afsysJobNo: "",
   bookingRef: "",
   salesHod: "",
+  csHod: "",
+  salesHodApproved: "",
+  csHodApproved: "",
   pol: "",
   fpod: "",
   pendingWith: "all",
@@ -36,18 +39,20 @@ const EMPTY_FILTERS = {
   roRemarks: "",
 };
 
+// A job status as the Overview page shows it: "submitted" is PENDING, the rest in capitals,
+// with the same tag colours (DmsDashboard/dashboardModel.js approvalStatus).
+const statusLabel = (status) => {
+  const value = String(status || "");
+  return value.toLowerCase() === "submitted" ? "PENDING" : value.toUpperCase();
+};
+const statusColor = (status) =>
+  status === "approved" ? "green" : status === "submitted" ? "orange" : status === "draft" ? "default" : "red";
+
+// [saved status sent to the filter, label]: the labels the Overview page shows
 const STATUS_OPTIONS = [
-  ["draft", "Draft"],
-  ["submitted", "Submitted"],
-  ["approved", "Approved"],
-  ["rejected", "Rejected"],
-  ["CS-REJECTED", "CS Rejected"],
-  ["CNF-REJECTED", "CNF Rejected"],
-  ["CSHOD-REJECTED", "CS HOD Rejected"],
-  ["ACCOUNTS-REJECTED", "Accounts Rejected"],
-  ["REJECTED-CLOSED", "Rejected Closed"],
-  ["STOPPED", "Stopped"],
-];
+  "submitted", "approved", "rejected", "CS-REJECTED", "CNF-REJECTED", "CSHOD-REJECTED",
+  "ACCOUNTS-REJECTED", "REJECTED-CLOSED", "STOPPED", "draft",
+].map((value) => [value, statusLabel(value)]);
 
 
 // Text searches match part of the value (backend icontains) once at least this many
@@ -62,12 +67,10 @@ const searchValue = (v) => {
 // [filter state key, query param] for every free-text search box
 const TEXT_SEARCH_PARAMS = [
   ["exportNumber", "export_number"],
-  ["createdBy", "created_by"],
   ["carrier", "carrier"],
   ["customerName", "customer_name"],
   ["afsysJobNo", "afsys_job_no"],
   ["bookingRef", "booking_ref"],
-  ["salesHod", "sales_hod"],
   ["pol", "pol"],
   ["fpod", "fpod"],
   ["bookingVessel", "booking_vessel"],
@@ -78,7 +81,9 @@ const TEXT_SEARCH_PARAMS = [
 
 const buildFilterParams = (f = {}) => {
   const params = {};
-  if (f.pendingWith && f.pendingWith !== "all") params.pending_with = f.pendingWith;
+  // The Report's own Pending With: at Pending Docs it names the teams the Overview's
+  // "Pending Documents" cards count the job for, so the counts match the cards.
+  if (f.pendingWith && f.pendingWith !== "all") params.report_pending_with = f.pendingWith;
   if (f.jobType) params.job_type = f.jobType;
 
   if (f.createdAtFrom) params.export_created_date_gte = dayjs(f.createdAtFrom).format("YYYY-MM-DD");
@@ -87,6 +92,18 @@ const buildFilterParams = (f = {}) => {
     const value = searchValue(f[key]);
     if (value) params[param] = value;
   });
+  // Created By matches the creator's full email exactly (two people can share a name).
+  const createdByEmail = String(f.createdBy || "").trim();
+  if (createdByEmail) params.created_by = createdByEmail;
+  // Sales HOD / CS HOD match the full name or email exactly (case ignored), not a part of it,
+  // and give the same jobs as that HOD's Overview.
+  const salesHodExact = String(f.salesHod || "").trim();
+  if (salesHodExact) params.sales_hod_name = salesHodExact;
+  const csHodExact = String(f.csHod || "").trim();
+  if (csHodExact) params.cs_hod_name = csHodExact;
+  // "Approved By Me" as the Overview counts it: the job is past that HOD's step right now.
+  if (f.salesHodApproved) params.sales_hod_approved = f.salesHodApproved;
+  if (f.csHodApproved) params.cs_hod_approved = f.csHodApproved;
   if (f.status) params.status = f.status;
   if (f.loadList) params.load_list = f.loadList;
   if (f.equipmentType) params.equipment_type = f.equipmentType;
@@ -135,6 +152,9 @@ const ExportReport = () => {
   const [afsysJobNo, setAfsysJobNo] = useState("");
   const [bookingRef, setBookingRef] = useState("");
   const [salesHod, setSalesHod] = useState("");
+  const [csHod, setCsHod] = useState("");
+  const [salesHodApproved, setSalesHodApproved] = useState("");
+  const [csHodApproved, setCsHodApproved] = useState("");
   const [pol, setPol] = useState("");
   const [fpod, setFpod] = useState("");
   const [pendingWith, setPendingWith] = useState("all");
@@ -150,7 +170,7 @@ const ExportReport = () => {
   const currentFilters = {
     jobType, exportNumber, createdAtFrom, createdAtTo,
     createdBy, carrier, customerName, afsysJobNo,
-    bookingRef, salesHod, pol, fpod, pendingWith,
+    bookingRef, salesHod, csHod, salesHodApproved, csHodApproved, pol, fpod, pendingWith,
     status, bookingVessel, bookingVoyage, vslVoy, loadList, equipmentType,
     roAttached, roRemarks,
   };
@@ -223,6 +243,9 @@ const ExportReport = () => {
     setAfsysJobNo("");
     setBookingRef("");
     setSalesHod("");
+    setCsHod("");
+    setSalesHodApproved("");
+    setCsHodApproved("");
     setPol("");
     setFpod("");
     setPendingWith("all");
@@ -280,8 +303,23 @@ const ExportReport = () => {
 
 
             <div className={colCls}>
-              <label className={labelCls}>Sales HOD</label>
-              <SearchInput value={salesHod} onChange={setSalesHod} />
+              <label className={labelCls}>Sales HOD (Full Name / Email)</label>
+              <Input
+                placeholder="Exact full name or email"
+                allowClear
+                value={salesHod}
+                onChange={(e) => setSalesHod(e.target.value)}
+              />
+            </div>
+
+            <div className={colCls}>
+              <label className={labelCls}>CS HOD (Full Name / Email)</label>
+              <Input
+                placeholder="Exact full name or email"
+                allowClear
+                value={csHod}
+                onChange={(e) => setCsHod(e.target.value)}
+              />
             </div>
 
 
@@ -309,7 +347,8 @@ const ExportReport = () => {
 
                     const extra = [jobType, exportNumber, createdAtFrom, createdAtTo,
                       createdBy, carrier, customerName, afsysJobNo, bookingRef,
-                      salesHod, pol, fpod, status, bookingVessel, bookingVoyage, vslVoy,
+                      salesHod, csHod, salesHodApproved, csHodApproved, pol, fpod, status,
+                      bookingVessel, bookingVoyage, vslVoy,
                       loadList, equipmentType, roAttached, roRemarks,
                       pendingWith !== "all" ? pendingWith : ""].filter(Boolean).length;
                     return extra > 0 ? (
@@ -332,7 +371,8 @@ const ExportReport = () => {
                 </Button>
 
                 {(jobType || exportNumber || createdAtFrom || createdAtTo || createdBy || carrier ||
-                  customerName || afsysJobNo || bookingRef || salesHod || pol || fpod || pendingWith !== "all" ||
+                  customerName || afsysJobNo || bookingRef || salesHod || csHod || salesHodApproved ||
+                  csHodApproved || pol || fpod || pendingWith !== "all" ||
                   status || bookingVessel || bookingVoyage || vslVoy || loadList || equipmentType ||
                   roAttached || roRemarks) && (
                     <Button onClick={handleClear} icon={<Icon icon="pajamas:clear" width={14} />}>
@@ -364,8 +404,14 @@ const ExportReport = () => {
                 </div>
 
                 <div className={colCls}>
-                  <label className={labelCls}>Created By</label>
-                  <SearchInput value={createdBy} onChange={setCreatedBy} />
+                  <label className={labelCls}>Created By (Email)</label>
+                  <Input
+                    type="email"
+                    placeholder="Enter creator's email"
+                    allowClear
+                    value={createdBy}
+                    onChange={(e) => setCreatedBy(e.target.value)}
+                  />
                 </div>
 
                 <div className={colCls}>
@@ -394,6 +440,22 @@ const ExportReport = () => {
                     {STATUS_OPTIONS.map(([value, label]) => (
                       <Option key={value} value={value}>{label}</Option>
                     ))}
+                  </Select>
+                </div>
+
+                <div className={colCls}>
+                  <label className={labelCls}>Sales HOD Approved</label>
+                  <Select value={salesHodApproved || undefined} onChange={(v) => setSalesHodApproved(v || "")} placeholder="All" allowClear style={{ width: "100%" }}>
+                    <Option value="true">Yes</Option>
+                    <Option value="false">No</Option>
+                  </Select>
+                </div>
+
+                <div className={colCls}>
+                  <label className={labelCls}>CS HOD Approved</label>
+                  <Select value={csHodApproved || undefined} onChange={(v) => setCsHodApproved(v || "")} placeholder="All" allowClear style={{ width: "100%" }}>
+                    <Option value="true">Yes</Option>
+                    <Option value="false">No</Option>
                   </Select>
                 </div>
 
@@ -466,14 +528,19 @@ const ExportReport = () => {
                 { title: "Job No (AFSYS)", dataIndex: "afsys_job_no", key: "afsys_job_no", render: (v) => <span style={{ fontFamily: "monospace" }}>{v || "-"}</span> },
                 { title: "Booking Ref", dataIndex: "booking_ref_no", key: "booking_ref_no", render: (v) => <span style={{ fontFamily: "monospace" }}>{v || "-"}</span> },
                 { title: "Sales HOD", dataIndex: "sales_hod", key: "sales_hod", render: (v) => v || "-" },
+                {
+                  title: "Sales HOD Approved", dataIndex: "sales_hod_approved", key: "sales_hod_approved",
+                  render: (v) => <Tag color={v ? "green" : "default"}>{v ? "Yes" : "No"}</Tag>,
+                },
+                { title: "CS HOD", dataIndex: "cs_hod_name", key: "cs_hod_name", render: (v) => v || "-" },
+                {
+                  title: "CS HOD Approved", dataIndex: "cs_hod_approved", key: "cs_hod_approved",
+                  render: (v) => <Tag color={v ? "green" : "default"}>{v ? "Yes" : "No"}</Tag>,
+                },
                 { title: "Pending With", dataIndex: "pending_with", key: "pending_with", render: (v) => <Tag color="blue">{v || "-"}</Tag> },
                 {
                   title: "Status", dataIndex: "status", key: "status",
-                  render: (v) => (
-                    <Tag color={v === "approved" ? "green" : v === "submitted" || v === "pending" ? "orange" : v === "draft" ? "default" : "red"}>
-                      {v?.toUpperCase() || "-"}
-                    </Tag>
-                  ),
+                  render: (v) => (v ? <Tag color={statusColor(v)}>{statusLabel(v)}</Tag> : "-"),
                 },
                 {
                   title: "Load List (Y/N)", dataIndex: "is_load_list_uploaded", key: "is_load_list_uploaded",
