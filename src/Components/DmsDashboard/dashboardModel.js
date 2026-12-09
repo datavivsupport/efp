@@ -528,7 +528,9 @@ const buildTrend = (chartJobs, periodValue, dates, role) => {
   const { day } = dates;
   const span = Math.min(periodDays(periodValue), 90);
   const weekly = span === 90;
-  const n = weekly ? 13 : span;
+  // The period keeps jobs created 0..span days back (span + 1 days, today included), as the
+  // cards and Status Distribution do - so a daily trend has span + 1 days; 13 weeks cover 90.
+  const n = weekly ? 13 : span + 1;
   const lines = trendLines(role);
   // Bucket i holds the jobs (n - 1 - i) days / weeks before asOf: days [b, b] or [7b, 7b + 6].
   const counts = countTrend(
