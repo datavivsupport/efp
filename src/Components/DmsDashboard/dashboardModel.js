@@ -44,6 +44,9 @@ const refDay = (asOf) => {
 /** The views this page can draw. */
 export const VIEW_KEYS = ["sales_exec", "sales_hod", "cs", "cnf", "cs_hod", "accounts"];
 
+/** Views with a drafts tab (backend constants.DRAFT_TAB_VIEWS); team views have none. */
+const DRAFT_TAB_VIEWS = ["sales_exec", "sales_hod", "cs_hod"];
+
 /**
  * API views payload -> { default, views: [{ value, label }] }, keeping only views this page
  * knows how to draw (a view added on the server first is left out, not drawn wrongly).
@@ -648,7 +651,10 @@ export const buildDashboard = (jobList, state, asOf) => {
   const count = (pred) => base.filter(pred).length;
 
   const draftCard = cfg.cards.find((c) => c.id === "draft");
-  const tab = state.tab === "draft" ? state.tab : "list";
+  // Team views (CS / CNF / Accounts) have no drafts tab: jobs are drafted by Sales Executives,
+  // seen in the Sales Executive view (backend constants.DRAFT_TAB_VIEWS).
+  const hasDrafts = DRAFT_TAB_VIEWS.includes(role);
+  const tab = state.tab === "draft" && hasDrafts ? "draft" : "list";
 
   // Drafts have their own tab below, so no view shows them as a card.
   const cards = cfg.cards
@@ -711,7 +717,9 @@ export const buildDashboard = (jobList, state, asOf) => {
 
   const tabs = [
     { id: "list", label: `${cfg.listTitle} (${count(isLive)})` },
-    { id: "draft", label: `${role === "sales_exec" ? "My Drafts" : "In Draft"} (${count(draftCard.pred)})` },
+    ...(hasDrafts
+      ? [{ id: "draft", label: `${role === "sales_exec" ? "My Drafts" : "In Draft"} (${count(draftCard.pred)})` }]
+      : []),
   ];
 
   const modal = {
