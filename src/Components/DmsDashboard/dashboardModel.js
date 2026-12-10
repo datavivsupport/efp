@@ -356,7 +356,7 @@ const statusGroups = (role) => {
       ["Returned to Sales Exec", PU, inStages(["RT"]), HINT_RETURNED],
       ["Load List (CNF)", BL, inStages(["LL"]),
         "With CNF Team: CNF documents (Haulier Cost Sheet, Load List etc.) to upload."],
-      ["Haulier Cost Sheet Pending", OR, costSheetPending,
+      ["Haulier Cost Sheet", OR, costSheetPending,
         "With CNF Team and the Haulier Cost Sheet is not uploaded yet."],
       ["Pending Documents", OR, inStages(["PD"]), HINT_PENDING_DOCS],
       ["Completed", GR, inStages(["DN"]), HINT_COMPLETED],
