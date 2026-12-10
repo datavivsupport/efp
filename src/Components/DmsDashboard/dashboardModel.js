@@ -442,16 +442,27 @@ const bucketRange = (from, to) => {
 /** Line colours for a second card of a tone already used in the view (CS: two orange cards). */
 const EXTRA_LINE_COLORS = ["#ec4899", "#0ea5e9", "#84cc16", "#6366f1", "#f97316"];
 
+/** The cards each view's trend draws, four per view, in card order (backend charts.TREND_CARDS). */
+const TREND_CARDS = {
+  sales_exec: ["total", "appr", "rej", "done"],
+  sales_hod: ["total", "pend", "appr", "rej"],
+  cs_hod: ["total", "pend", "appr", "rej"],
+  cs: ["total", "all", "hod", "rej"],
+  cnf: ["total", "all", "up", "rej"],
+  accounts: ["total", "pend", "appr", "rej"],
+};
+
 /**
- * The trend's lines: one per card of the view, in card order and in the card's colour (a
- * second card of the same tone takes the next EXTRA_LINE_COLORS colour). Drafts have their
- * own tab, so the draft card has no line.
+ * The trend's lines: one per TREND_CARDS card of the view, in card order and in the card's
+ * colour (a second card of the same tone takes the next EXTRA_LINE_COLORS colour), so each
+ * line adds up to its card.
  */
 const trendLines = (role) => {
   const used = new Set();
   let extra = 0;
+  const shown = TREND_CARDS[role] || [];
   return roleConfig(role)
-    .cards.filter((c) => c.id !== "draft")
+    .cards.filter((c) => shown.includes(c.id))
     .map((c) => {
       let color = CARD_TONES[c.tone][0];
       if (used.has(color)) color = EXTRA_LINE_COLORS[extra++ % EXTRA_LINE_COLORS.length];
