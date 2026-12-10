@@ -181,6 +181,7 @@ export const normalizeJobs = (records, asOf) => {
       route: routeFields(r),
       tr: Boolean(r.transportation),
       csUpd: Boolean(r.cs_updated),
+      costSheet: Boolean(r.cost_sheet_uploaded), // Haulier Cost Sheet uploaded
       reapp: Boolean(r.reapproval),
       by: text(r.rejected_by),
       age: age(r.pending_days),
@@ -198,6 +199,12 @@ export const normalizeJobs = (records, asOf) => {
       carrier2: text(r.carrier_name_2),
     }));
 };
+
+/** CS Team Stage 1: booking at SP / LL / CB, not yet updated by CS (card breakdown + status row). */
+const csStage1 = (j) => (j.stage === "SP" || j.stage === "LL" || j.stage === "CB") && !j.csUpd;
+
+/** With CNF (LL) and the Haulier Cost Sheet not uploaded yet. */
+const costSheetPending = (j) => j.stage === "LL" && !j.costSheet;
 
 /**
  * Cards, scope and labels for one dashboard view. The "draft" entry is not drawn as a card in
@@ -239,7 +246,7 @@ export const roleConfig = (role) => {
     };
 
   if (role === "cs") {
-    const upd = (j) => (j.stage === "SP" || j.stage === "LL" || j.stage === "CB") && !j.csUpd;
+    const upd = csStage1;
     const docs = isStage("CD");
     const ret = (j) => j.stage === "HR" || j.stage === "AR";
     const all = (j) => upd(j) || docs(j) || ret(j);
@@ -323,10 +330,10 @@ const statusGroups = (role) => {
   if (role === "cs_hod")
     return [
       ["Pending With Me", OR, inStages(["HP"])],
+      // The "Approved By Me" card: past the CS HOD (Accounts, Pending Docs, Completed).
+      ["Approved By Me", GR, (j) => rank(j) >= 5],
       ["Rejected By Me", RD, inStages(["HR"])],
       ["With Accounts", BL, inStages(["AP"])],
-      ["Rejected By Accounts", PU, inStages(["AR"])],
-      ["Pending Documents", OR, inStages(["PD"])],
       ["Completed", GR, inStages(["DN"])],
     ];
   if (role === "accounts")
@@ -336,21 +343,33 @@ const statusGroups = (role) => {
       ["Pending Documents", BL, inStages(["PD"])],
       ["Completed", GR, inStages(["DN"])],
     ];
-  // CS / CNF: a CS HOD rejection comes back to these teams, so it gets its own row in place
-  // of the Sales HOD's (and leaves "Documents (CS)" so it is not counted twice).
-  const teamView = role === "cs" || role === "cnf";
+  if (role === "cnf")
+    return [
+      ["Sales HOD Approval", OR, inStages(["SP"])],
+      ["Returned to Sales Exec", PU, inStages(["RT"])],
+      ["Load List (CNF)", BL, inStages(["LL"])],
+      ["Haulier Cost Sheet Pending", OR, costSheetPending],
+      ["Pending Documents", OR, inStages(["PD"])],
+      ["Completed", GR, inStages(["DN"])],
+    ];
+  if (role === "cs")
+    return [
+      ["CS Team Stage 1", OR, csStage1],
+      ["CS Team Stage 2", BL, inStages(["CD"])],
+      ["Returned to Sales Exec", PU, inStages(["RT"])],
+      ["CS HOD Approval", OR, inStages(["HP"])],
+      ["Rejected by CS HOD", RD, inStages(["HR"])],
+      ["Accounts", BL, inStages(["AP"])],
+      ["Rejected by Accounts", RD, inStages(["AR"])],
+      ["Pending Documents", OR, inStages(["PD"])],
+      ["Completed", GR, inStages(["DN"])],
+    ];
+  // Sales HOD
   return [
     ["Sales HOD Approval", OR, inStages(["SP"])],
     ["Returned to Sales Exec", PU, inStages(["RT"])],
-    ["Load List (CNF)", BL, inStages(["LL"])],
-    ["Documents (CS)", BL, inStages(teamView ? ["CB", "CD", "AR"] : ["CB", "CD", "HR", "AR"])],
-    ["CS HOD Approval", OR, inStages(["HP"])],
-    ["Accounts", BL, inStages(["AP"])],
-    ["Pending Documents", OR, inStages(["PD"])],
+    ["Rejected by Sales HOD", RD, inStages(["SR"])],
     ["Completed", GR, inStages(["DN"])],
-    teamView
-      ? ["Rejected by CS HOD", RD, inStages(["HR"])]
-      : ["Rejected by Sales HOD", RD, inStages(["SR"])],
   ];
 };
 
