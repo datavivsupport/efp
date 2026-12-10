@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { Tooltip } from "antd";
 import { Chart, registerables } from "chart.js";
 import { CHART_COLORS } from "../dashboardModel";
 import styles from "../DmsDashboard.module.css";
@@ -210,22 +211,24 @@ export const TrendDetails = ({ trend }) => {
   );
 };
 
-/** "N jobs, by where they are now" horizontal bars. */
+/** "N jobs, by where they are now" horizontal bars; hovering a row shows what it counts. */
 export const StatusBars = ({ status, labelWidth }) => (
   <>
     <div className={styles.small}>{status.total} jobs, by where they are now</div>
     <div className={styles.col} style={{ gap: 8 }}>
       {status.rows.map((g) => (
-        <div key={g.label} className={styles.bar}>
-          <span className={styles.barName} style={{ flex: `0 0 ${labelWidth}px` }}>
-            {g.label}
-          </span>
-          <span className={styles.barTrack}>
-            <i style={{ width: g.width, background: g.color }} />
-          </span>
-          <b>{g.count}</b>
-          <em>{g.pct}</em>
-        </div>
+        <Tooltip key={g.label} title={g.hint} placement="topLeft">
+          <div className={styles.bar} style={g.hint ? { cursor: "help" } : undefined}>
+            <span className={styles.barName} style={{ flex: `0 0 ${labelWidth}px` }}>
+              {g.label}
+            </span>
+            <span className={styles.barTrack}>
+              <i style={{ width: g.width, background: g.color }} />
+            </span>
+            <b>{g.count}</b>
+            <em>{g.pct}</em>
+          </div>
+        </Tooltip>
       ))}
     </div>
   </>

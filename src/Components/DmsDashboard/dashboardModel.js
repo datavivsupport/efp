@@ -316,60 +316,69 @@ export const roleConfig = (role) => {
   };
 };
 
-/** Status Distribution groups per view: [label, colour, predicate]. */
+/** Status Distribution tooltips shared by several views (backend cards.status_groups has the same text). */
+const HINT_RETURNED = "Rejected by CS or CNF; back with the Sales Executive.";
+const HINT_PENDING_DOCS = "Accounts step done; some CS / CNF documents are still to be uploaded.";
+const HINT_COMPLETED = "All steps done; workflow completed.";
+
+/** Status Distribution groups per view: [label, colour, predicate, tooltip]. */
 const statusGroups = (role) => {
   const OR = "#f59e0b", GR = "#10b981", RD = "#ef4444", PU = "#8b5cf6", BL = "#3b82f6";
   if (role === "sales_exec")
     return [
-      ["Pending HOD Approval", OR, inStages(["SP"])],
-      ["Approved, in process", BL, inStages(["LL", "CB", "CD", "HR", "HP", "AR", "AP", "PD"])],
-      ["Returned to Me", PU, inStages(["RT"])],
-      ["Rejected", RD, inStages(["SR"])],
-      ["Completed", GR, inStages(["DN"])],
+      ["Pending HOD Approval", OR, inStages(["SP"]), "Submitted, waiting for the Sales HOD to approve."],
+      ["Approved, in process", BL, inStages(["LL", "CB", "CD", "HR", "HP", "AR", "AP", "PD"]),
+        "Approved by Sales HOD; now with CNF, CS, CS HOD or Accounts."],
+      ["Returned to Me", PU, inStages(["RT"]), "Rejected by CS or CNF and sent back to you to correct."],
+      ["Rejected", RD, inStages(["SR"]), "Rejected by Sales HOD; closed, raise a new job."],
+      ["Completed", GR, inStages(["DN"]), HINT_COMPLETED],
     ];
   if (role === "cs_hod")
     return [
-      ["Pending With Me", OR, inStages(["HP"])],
+      ["Pending With Me", OR, inStages(["HP"]), "Sent by CS Team, waiting for your approval."],
       // The "Approved By Me" card: past the CS HOD (Accounts, Pending Docs, Completed).
-      ["Approved By Me", GR, (j) => rank(j) >= 5],
-      ["Rejected By Me", RD, inStages(["HR"])],
-      ["With Accounts", BL, inStages(["AP"])],
-      ["Completed", GR, inStages(["DN"])],
+      ["Approved By Me", GR, (j) => rank(j) >= 5,
+        "You approved it; now with Accounts, at Pending Documents, or completed."],
+      ["Rejected By Me", RD, inStages(["HR"]), "You rejected it; back with CS Team for correction."],
+      ["With Accounts", BL, inStages(["AP"]), "Waiting for Accounts to record payment and approve."],
+      ["Completed", GR, inStages(["DN"]), HINT_COMPLETED],
     ];
   if (role === "accounts")
     return [
-      ["Pending With Accounts", OR, inStages(["AP"])],
-      ["Rejected By Accounts", RD, inStages(["AR"])],
-      ["Pending Documents", BL, inStages(["PD"])],
-      ["Completed", GR, inStages(["DN"])],
+      ["Pending With Accounts", OR, inStages(["AP"]), "Waiting for you to record payment and approve."],
+      ["Rejected By Accounts", RD, inStages(["AR"]), "You rejected it; back with CS Team for correction."],
+      ["Pending Documents", BL, inStages(["PD"]), HINT_PENDING_DOCS],
+      ["Completed", GR, inStages(["DN"]), HINT_COMPLETED],
     ];
   if (role === "cnf")
     return [
-      ["Sales HOD Approval", OR, inStages(["SP"])],
-      ["Returned to Sales Exec", PU, inStages(["RT"])],
-      ["Load List (CNF)", BL, inStages(["LL"])],
-      ["Haulier Cost Sheet Pending", OR, costSheetPending],
-      ["Pending Documents", OR, inStages(["PD"])],
-      ["Completed", GR, inStages(["DN"])],
+      ["Sales HOD Approval", OR, inStages(["SP"]), "Waiting for Sales HOD; CNF can start after approval."],
+      ["Returned to Sales Exec", PU, inStages(["RT"]), HINT_RETURNED],
+      ["Load List (CNF)", BL, inStages(["LL"]),
+        "With CNF Team: CNF documents (Haulier Cost Sheet, Load List etc.) to upload."],
+      ["Haulier Cost Sheet Pending", OR, costSheetPending,
+        "With CNF Team and the Haulier Cost Sheet is not uploaded yet."],
+      ["Pending Documents", OR, inStages(["PD"]), HINT_PENDING_DOCS],
+      ["Completed", GR, inStages(["DN"]), HINT_COMPLETED],
     ];
   if (role === "cs")
     return [
-      ["CS Team Stage 1", OR, csStage1],
-      ["CS Team Stage 2", BL, inStages(["CD"])],
-      ["Returned to Sales Exec", PU, inStages(["RT"])],
-      ["CS HOD Approval", OR, inStages(["HP"])],
-      ["Rejected by CS HOD", RD, inStages(["HR"])],
-      ["Accounts", BL, inStages(["AP"])],
-      ["Rejected by Accounts", RD, inStages(["AR"])],
-      ["Pending Documents", OR, inStages(["PD"])],
-      ["Completed", GR, inStages(["DN"])],
+      ["CS Team Stage 1", OR, csStage1, "Booking update: CS has not filled the booking details yet."],
+      ["CS Team Stage 2", BL, inStages(["CD"]), "LPO / Invoice: CS has to upload LPO / Invoice and send to CS HOD."],
+      ["Returned to Sales Exec", PU, inStages(["RT"]), HINT_RETURNED],
+      ["CS HOD Approval", OR, inStages(["HP"]), "Sent to CS HOD, waiting for approval."],
+      ["Rejected by CS HOD", RD, inStages(["HR"]), "CS HOD rejected it; back with CS Team for correction."],
+      ["Accounts", BL, inStages(["AP"]), "Waiting for Accounts to record payment and approve."],
+      ["Rejected by Accounts", RD, inStages(["AR"]), "Accounts rejected it; back with CS Team for correction."],
+      ["Pending Documents", OR, inStages(["PD"]), HINT_PENDING_DOCS],
+      ["Completed", GR, inStages(["DN"]), HINT_COMPLETED],
     ];
   // Sales HOD
   return [
-    ["Sales HOD Approval", OR, inStages(["SP"])],
-    ["Returned to Sales Exec", PU, inStages(["RT"])],
-    ["Rejected by Sales HOD", RD, inStages(["SR"])],
-    ["Completed", GR, inStages(["DN"])],
+    ["Sales HOD Approval", OR, inStages(["SP"]), "Waiting for your approval."],
+    ["Returned to Sales Exec", PU, inStages(["RT"]), HINT_RETURNED],
+    ["Rejected by Sales HOD", RD, inStages(["SR"]), "You rejected it; closed, a new job is needed."],
+    ["Completed", GR, inStages(["DN"]), HINT_COMPLETED],
   ];
 };
 
@@ -588,6 +597,7 @@ const buildStatus = (chartJobs, periodValue, groups) => {
     rows: groups.map((g, i) => ({
       label: g[0],
       color: g[1],
+      hint: g[3],
       count: counts[i],
       pct: `${total ? Math.round((counts[i] / total) * 100) : 0}%`,
       width: `${((counts[i] / max) * 100).toFixed(0)}%`,
