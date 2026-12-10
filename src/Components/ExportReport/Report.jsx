@@ -34,6 +34,8 @@ const EMPTY_FILTERS = {
   bookingVoyage: "",
   vslVoy: "",
   loadList: "",
+  transportation: "",
+  cnfInvolved: "",
   equipmentType: "",
   roAttached: "",
   roRemarks: "",
@@ -106,6 +108,9 @@ const buildFilterParams = (f = {}) => {
   if (f.csHodApproved) params.cs_hod_approved = f.csHodApproved;
   if (f.status) params.status = f.status;
   if (f.loadList) params.load_list = f.loadList;
+  if (f.transportation) params.transportation = f.transportation;
+  // CNF is part of the job, by the CNF Team Overview's rule (not Transportation alone)
+  if (f.cnfInvolved) params.cnf_involved = f.cnfInvolved;
   if (f.equipmentType) params.equipment_type = f.equipmentType;
   if (f.roAttached) params.ro_attached = f.roAttached;
   return params;
@@ -163,6 +168,8 @@ const ExportReport = () => {
   const [bookingVoyage, setBookingVoyage] = useState("");
   const [vslVoy, setVslVoy] = useState("");
   const [loadList, setLoadList] = useState("");
+  const [transportation, setTransportation] = useState("");
+  const [cnfInvolved, setCnfInvolved] = useState("");
   const [equipmentType, setEquipmentType] = useState("");
   const [roAttached, setRoAttached] = useState("");
   const [roRemarks, setRoRemarks] = useState("");
@@ -171,7 +178,7 @@ const ExportReport = () => {
     jobType, exportNumber, createdAtFrom, createdAtTo,
     createdBy, carrier, customerName, afsysJobNo,
     bookingRef, salesHod, csHod, salesHodApproved, csHodApproved, pol, fpod, pendingWith,
-    status, bookingVessel, bookingVoyage, vslVoy, loadList, equipmentType,
+    status, bookingVessel, bookingVoyage, vslVoy, loadList, transportation, cnfInvolved, equipmentType,
     roAttached, roRemarks,
   };
 
@@ -254,6 +261,8 @@ const ExportReport = () => {
     setBookingVoyage("");
     setVslVoy("");
     setLoadList("");
+    setTransportation("");
+    setCnfInvolved("");
     setEquipmentType("");
     setRoAttached("");
     setRoRemarks("");
@@ -349,7 +358,7 @@ const ExportReport = () => {
                       createdBy, carrier, customerName, afsysJobNo, bookingRef,
                       salesHod, csHod, salesHodApproved, csHodApproved, pol, fpod, status,
                       bookingVessel, bookingVoyage, vslVoy,
-                      loadList, equipmentType, roAttached, roRemarks,
+                      loadList, transportation, cnfInvolved, equipmentType, roAttached, roRemarks,
                       pendingWith !== "all" ? pendingWith : ""].filter(Boolean).length;
                     return extra > 0 ? (
                       <span style={{
@@ -373,7 +382,8 @@ const ExportReport = () => {
                 {(jobType || exportNumber || createdAtFrom || createdAtTo || createdBy || carrier ||
                   customerName || afsysJobNo || bookingRef || salesHod || csHod || salesHodApproved ||
                   csHodApproved || pol || fpod || pendingWith !== "all" ||
-                  status || bookingVessel || bookingVoyage || vslVoy || loadList || equipmentType ||
+                  status || bookingVessel || bookingVoyage || vslVoy || loadList || transportation || cnfInvolved ||
+                  equipmentType ||
                   roAttached || roRemarks) && (
                     <Button onClick={handleClear} icon={<Icon icon="pajamas:clear" width={14} />}>
                       Clear
@@ -483,6 +493,22 @@ const ExportReport = () => {
                 </div>
 
                 <div className={colCls}>
+                  <label className={labelCls}>Transportation (Y/N)</label>
+                  <Select value={transportation || undefined} onChange={(v) => setTransportation(v || "")} placeholder="All" allowClear style={{ width: "100%" }}>
+                    <Option value="true">Yes</Option>
+                    <Option value="false">No</Option>
+                  </Select>
+                </div>
+
+                <div className={colCls}>
+                  <label className={labelCls}>CNF Involved (Y/N)</label>
+                  <Select value={cnfInvolved || undefined} onChange={(v) => setCnfInvolved(v || "")} placeholder="All" allowClear style={{ width: "100%" }}>
+                    <Option value="true">Yes</Option>
+                    <Option value="false">No</Option>
+                  </Select>
+                </div>
+
+                <div className={colCls}>
                   <label className={labelCls}>Equipment Type</label>
                   <EquipmentTypeSelect
                     value={equipmentType || undefined}
@@ -544,6 +570,14 @@ const ExportReport = () => {
                 },
                 {
                   title: "Load List (Y/N)", dataIndex: "is_load_list_uploaded", key: "is_load_list_uploaded",
+                  render: (v) => <Tag color={v ? "green" : "default"}>{v ? "Y" : "N"}</Tag>,
+                },
+                {
+                  title: "Transportation (Y/N)", dataIndex: "transportation", key: "transportation",
+                  render: (v) => <Tag color={v ? "green" : "default"}>{v ? "Y" : "N"}</Tag>,
+                },
+                {
+                  title: "CNF Involved (Y/N)", dataIndex: "cnf_involved", key: "cnf_involved",
                   render: (v) => <Tag color={v ? "green" : "default"}>{v ? "Y" : "N"}</Tag>,
                 },
                 { title: "Equipment Type", dataIndex: "equipment_type", key: "equipment_type", render: (v) => v || "-" },
