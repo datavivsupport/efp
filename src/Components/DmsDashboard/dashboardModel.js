@@ -207,6 +207,12 @@ const csStage1 = (j) => (j.stage === "SP" || j.stage === "LL" || j.stage === "CB
 const costSheetPending = (j) => j.stage === "LL" && !j.costSheet;
 
 /**
+ * Past the Sales HOD (backend cards.sales_hod_approved). OTHERS is approved on submit with no
+ * Sales HOD step, so it is never "Approved" - it still counts in Total and Completed.
+ */
+const salesHodApproved = (j) => rank(j) >= 2 && j.type !== "OTHERS";
+
+/**
  * Cards, scope and labels for one dashboard view. The "draft" entry is not drawn as a card in
  * any view (see buildDashboard): it holds the rule the drafts tab counts and lists with.
  */
@@ -221,7 +227,7 @@ export const roleConfig = (role) => {
       cards: [
         card("total", "Total Bookings", "Submitted by you", "blue", isLive),
         card("pend", "Pending HOD Approval", "Waiting for Sales HOD", "orange", isStage("SP")),
-        card("appr", "Approved", "Approved by Sales HOD", "green", (j) => rank(j) >= 2),
+        card("appr", "Approved", "Approved by Sales HOD", "green", salesHodApproved),
         card("rej", "Rejected", "Raise a new job", "red", isStage("SR")),
         card("ret", "Returned to Me", "Needs your action", "purple", isStage("RT")),
         done,
@@ -237,7 +243,7 @@ export const roleConfig = (role) => {
       cards: [
         card("total", "Total Requests", "All bookings routed to you", "blue", isLive),
         card("pend", "Pending With Me", "Waiting for your approval", "orange", isStage("SP")),
-        card("appr", "Approved By Me", "Released to CNF / CS", "green", (j) => rank(j) >= 2),
+        card("appr", "Approved By Me", "Released to CNF / CS", "green", salesHodApproved),
         card("rej", "Rejected By Me", "Closed, new job needed", "red", isStage("SR")),
         card("ret", "Returned to Sales Executive", "Rejected by CS / CNF, approval blocked", "purple", isStage("RT")),
         done,
