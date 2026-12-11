@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useRef, createContext, useContext, useMemo } from "react";
 import { computeUserRoles } from "./utils/roleUtils";
 import { resolveApprovalRoute } from "./utils/resolveApprovalRoute";
-import { computeJobContext, isSalesOwnerOfJob, isSalesHodOfJob, getShipmentRemarks, isJobRejected, salesReverifyPath, isCrossTradeJob } from "./utils/jobContextUtils";
+import { computeJobContext, isSalesOwnerOfJob, isSalesHodOfJob, isJobRejected, salesReverifyPath, isCrossTradeJob } from "./utils/jobContextUtils";
 import { computeSectionLocks } from "./utils/sectionLocks";
 import { computeCanApprove } from "./utils/canApprove";
 import { mapJobToFormValues, partitionDocuments } from "./utils/formMapper";
@@ -1205,13 +1205,14 @@ const Approval = () => {
                   </Col> */}
                     {/* Cross Trade: the Remarks the Sales Executive entered in Shipment Details, read-only
                       (not a form field, so Save / Submit send the same values as before) */}
-                    {isCrossTrade && (
+                    {/* Hidden: the Remarks box is no longer on Sales Input, so this page doesn't show it either */}
+                    {/* {isCrossTrade && (
                       <Col xs={24} md={6}>
                         <Form.Item className={Styles.formLabel} label="Remarks">
                           <TextArea placeholder="Remarks" value={getShipmentRemarks(jobData)} disabled autoSize={{ minRows: 2 }} />
                         </Form.Item>
                       </Col>
-                    )}
+                    )} */}
                     {executiveDocs.length > 0 ? (
                       <Col xs={24} md={12}><Form.Item label="Executive Documents" className={Styles.formLabel}><FileChipList files={executiveDocs} disabled onPreview={(i) => openPreview(executiveDocs, i)} user={user} isAdmin={isAdmin} /></Form.Item></Col>
                     ) : null}
