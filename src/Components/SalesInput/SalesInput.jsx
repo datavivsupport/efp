@@ -1642,8 +1642,12 @@ const SalesInput = () => {
                       <TextArea placeholder="Enter Remarks" autoSize={{ minRows: 2 }} />
                     </Form.Item>
                   </Col> */}
+                </Row>
+
+                {/* Service checkboxes on their own row, equal columns (same layout as CS Update) */}
+                <Row gutter={16} style={{ marginBottom: 16 }}>
                   {!isLiner && (
-                    <Col xs={24} md={3}>
+                    <Col xs={12} md={6}>
                       <Checkbox
                         className={Styles.checkboxSpaced}
                         disabled={isReadOnly}
@@ -1659,7 +1663,7 @@ const SalesInput = () => {
                       </Checkbox>
                     </Col>
                   )}
-                  <Col xs={24} md={3}>
+                  <Col xs={12} md={6}>
                     <Checkbox
                       className={Styles.checkboxSpaced}
                       disabled={isReadOnly}
@@ -1674,7 +1678,7 @@ const SalesInput = () => {
                       HCS
                     </Checkbox>
                   </Col>
-                  <Col xs={24} md={6}>
+                  <Col xs={12} md={6}>
                     <Checkbox
                       className={Styles.checkboxSpaced}
                       disabled={isReadOnly}
@@ -1690,7 +1694,7 @@ const SalesInput = () => {
                     </Checkbox>
                   </Col>
                   {!isCrossTrade && (
-                    <Col xs={24} md={6}>
+                    <Col xs={12} md={6}>
                       <Checkbox
                         className={Styles.checkboxSpaced}
                         disabled={isReadOnly}
