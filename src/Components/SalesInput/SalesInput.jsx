@@ -1625,13 +1625,15 @@ const SalesInput = () => {
                       className={Styles.formLabel}
                       label="Haulier Code"
                       name="haulier_code"
-                      rules={[{ required: !isOthers && !isLiner, message: "Required" }]}
+                      rules={[{ required: !isOthers && !isLiner && !isCrossTrade, message: "Required" }]}
                     >
                       <Input placeholder="Enter Code" disabled={isReadOnly} />
                     </Form.Item>
                   </Col>
 
-                  <Col xs={24} md={18}>
+                  {/* Shipment Details Remarks box hidden for every job type. Special Instruction
+                      (special_instructions) is a separate field and is not affected. */}
+                  {/* <Col xs={24} md={18}>
                     <Form.Item
                       className={Styles.formLabel}
                       label="Remarks"
@@ -1639,7 +1641,7 @@ const SalesInput = () => {
                     >
                       <TextArea placeholder="Enter Remarks" autoSize={{ minRows: 2 }} />
                     </Form.Item>
-                  </Col>
+                  </Col> */}
                   {!isLiner && (
                     <Col xs={24} md={3}>
                       <Checkbox

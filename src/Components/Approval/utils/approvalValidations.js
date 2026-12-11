@@ -24,7 +24,7 @@ export const validateApprovalAction = (values, ctx) => {
     if (!values.afsys_job_no)       missing.push("AFSYS Job No.");
     if (!values.booking_vessel)     missing.push("Booking Vessel");
     if (!values.booking_voyage)     missing.push("Booking Voyage");
-    if (!values.vessel_eta)         missing.push("Vessel ETA Date");
+    if (!values.vessel_eta && !isCrossTrade) missing.push("Vessel ETA Date"); // optional on Cross Trade
     if (!values.vsl_initial_eta)    missing.push("Initial ETA");
     // ETD, Load List Cut-Off and SI Cut-Off are optional.
     if (!values.booking_ref_no)     missing.push("Booking Reference No./ BL No.");
