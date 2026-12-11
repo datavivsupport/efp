@@ -426,6 +426,9 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
  
   const preAlertToggle = normalizeBoolean(Form.useWatch("is_pre_alert_required", form), initialJob?.is_pre_alert_required ?? true);
   const agentDebitCreditToggle = normalizeBoolean(Form.useWatch("is_agent_debit_credit_required", form), initialJob?.is_agent_debit_credit_required ?? false);
+  // Liner: ED Yes/No - same field CNF sets on CNF Update (ed_selection); CS may set it here too
+  const edRaw = Form.useWatch("ed_selection", form);
+  const edToggle = typeof edRaw === "boolean" ? edRaw : initialJob?.ed_selection === "YES";
   const hasLpoOrInvoice = lpoFiles.length > 0 || invoiceFiles.length > 0;
  
   // Cross Trade: Agent Debit/Credit Note counts like LPO / Invoice (CS HOD optional, then Accounts)
@@ -528,11 +531,13 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
 
     // Liner / Cross Trade: a Yes/No slot that already has files opens on Yes (see yesWhereFilesExist)
     const isLinerJob = initialJob.job_type === "LINER";
+    if (isLinerJob) form.setFieldsValue({ ed_selection: initialJob.ed_selection === "YES" });
     if (isLinerJob || isCrossTradeJob(initialJob)) {
       form.setFieldsValue(yesWhereFilesExist(docs, {
         is_lpo_required: "lpoFiles",
         is_invoice_required: "invoiceFiles",
         is_pre_alert_required: "preAlertFiles",
+        ...(isLinerJob && { ed_selection: "edFiles" }),
         ...(!isLinerJob && {
           is_boc_required: "bocFiles",
           is_agent_debit_credit_required: "agentDebitCreditFiles",
@@ -639,6 +644,8 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
     is_invoice_required: invoiceToggle,
     is_cs_hod_required: csHodFlag,
     is_pre_alert_required: preAlertToggle,
+    // ED Yes/No only when CS can see the ED slot, so CNF's choice is never overwritten unseen
+    ...(!hideCnfDetailsCard && { ed_selection: edToggle ? "YES" : "NO" }),
   } : {});
 
   const handleAction = async (action) => {
@@ -1013,7 +1020,20 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
                     <Col xs={24} md={12}><Form.Item label="Haulage Cost Sheet" className={Styles.formLabel}><FileChipList files={haulageCostFiles} disabled onPreview={(i) => openPreview(haulageCostFiles, i)} user={user} isAdmin={isAdmin} /></Form.Item></Col>
                     <Col xs={24} md={12}><Form.Item label="Haulier Note" className={Styles.formLabel}><FileChipList files={haulierNoteFiles} disabled onPreview={(i) => openPreview(haulierNoteFiles, i)} user={user} isAdmin={isAdmin} /></Form.Item></Col>
                     <Col xs={24} md={12}><Form.Item label={loadListLabel} className={Styles.formLabel}><FileChipList files={loadListFiles} disabled onPreview={(i) => openPreview(loadListFiles, i)} user={user} isAdmin={isAdmin} /></Form.Item></Col>
-                    <Col xs={24} md={12}><Form.Item label="ED" className={Styles.formLabel}><DocUploadField ownerOnlyDelete label="ED" files={edFiles} setFiles={setEdFiles} salesInputId={id} docType="ED" category="financial" onPreview={openPreview} savedDocIds={savedDocIds} user={user} isAdmin={isAdmin} /></Form.Item></Col>
+                    <Col xs={24} md={12}>
+                      {isLiner ? (
+                        <DocSlot
+                          label="ED"
+                          rule={edToggle ? "optional" : "notRequired"}
+                          toggle={{ label: "Required?", node: <RequirementSwitch name="ed_selection" hasFiles={edFiles.length > 0} /> }}
+                          hint={!edToggle ? "Not needed. Choose Yes to upload." : edFiles.length ? YES_LOCKED_HINT : "Optional — you can submit without uploading."}
+                        >
+                          <DocUploadField ownerOnlyDelete label="ED" files={edFiles} setFiles={setEdFiles} salesInputId={id} docType="ED" category="financial" onPreview={openPreview} savedDocIds={savedDocIds} user={user} isAdmin={isAdmin} disabled={!edToggle} />
+                        </DocSlot>
+                      ) : (
+                        <Form.Item label="ED" className={Styles.formLabel}><DocUploadField ownerOnlyDelete label="ED" files={edFiles} setFiles={setEdFiles} salesInputId={id} docType="ED" category="financial" onPreview={openPreview} savedDocIds={savedDocIds} user={user} isAdmin={isAdmin} /></Form.Item>
+                      )}
+                    </Col>
                     <Col xs={24} md={24}><Form.Item label="CNF Remarks" name="cnf_remarks" className={Styles.formLabel}><TextArea placeholder="CNF Remarks" disabled variant="filled" autoSize={{ minRows: 2 }} /></Form.Item></Col>
                   </Row>
                 </div>

@@ -2,11 +2,20 @@ import { TERMINAL_STATUSES } from "./jobContextUtils";
 
 /** doc_type spellings that count as the Load List (mirrors DOC_TYPE_CONFIG). */
 const LOAD_LIST_DOC_TYPES = ["LOAD LIST", "LOAD LIST UPLOADING"];
+/** doc_type spelling of the CNF Haulage Cost Sheet (mirrors DOC_TYPE_CONFIG). */
+const HAULAGE_COST_DOC_TYPES = ["HAULAGE COST"];
 
 
 export const isCnfDataVisibleToCS = (jobData) => {
   const stage = String(jobData?.current_stage || "1");
   if (stage === "1" || stage === "2") return false;
+  // Liner: the Haulage Cost Sheet is CNF's mandatory document, so its upload is what hands the
+  // CNF data over to CS (the Load List no longer decides it). Other job types keep the Load List rule.
+  if (jobData?.job_type === "LINER") {
+    return (jobData?.documents || []).some((d) =>
+      HAULAGE_COST_DOC_TYPES.includes(d?.doc_type?.toUpperCase())
+    );
+  }
   // Nothing to wait for when the job was configured without a Load List.
   if (jobData?.is_load_list_required === false) return true;
   return (jobData?.documents || []).some((d) =>
