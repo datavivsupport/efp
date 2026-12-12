@@ -10,7 +10,7 @@ import JobsTable from "./components/JobsTable";
 import DraftsTable from "./components/DraftsTable";
 import ErrorPanel from "./components/ErrorPanel";
 import DashboardErrorBoundary from "./components/DashboardErrorBoundary";
-import { resolveApprovalRoute } from "../Approval/utils/resolveApprovalRoute";
+import { resolveViewRoute } from "./viewRoute";
 import {
   deleteDraft,
   describeDashboardError,
@@ -78,10 +78,10 @@ const DRAW_ERROR = {
 /** Jobs open in a new tab, as on the Overview dashboard (EfpDashboard/JobsTable). */
 const openInNewTab = (path) => window.open(`${window.location.origin}${path}`, "_blank", "noopener,noreferrer");
 
-/** The screen the job's other links open; the approval page by id if the route cannot be worked out. */
-const jobPath = (row, user) => {
+/** The page of the role selected in the dropdown (viewRoute.js); the approval page by id if it cannot be worked out. */
+const jobPath = (row, user, role) => {
   try {
-    return resolveApprovalRoute(row.route, user) || `/approval?id=${row.id}`;
+    return resolveViewRoute(role, row.route, user) || `/approval?id=${row.id}`;
   } catch (err) {
     console.error("DMS dashboard: could not resolve the job route", err);
     return `/approval?id=${row.id}`;
@@ -233,8 +233,8 @@ const DmsDashboard = () => {
     setReloadKey((k) => k + 1);
   };
 
-  /** As on the Approval dashboard's table: a draft opens in Sales Input, any other job by its route. */
-  const viewJob = (row) => openInNewTab(row.isDraft ? `/sales-input?id=${row.id}` : jobPath(row, user));
+  /** A draft opens in Sales Input; any other job on the page of the role selected in the dropdown. */
+  const viewJob = (row) => openInNewTab(row.isDraft ? `/sales-input?id=${row.id}` : jobPath(row, user, role));
 
   const continueDraft = (draft) => openInNewTab(`/sales-input?id=${draft.id}`);
 

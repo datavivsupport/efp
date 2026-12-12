@@ -135,8 +135,8 @@ const card = (id, label, hint, tone, pred, subs = []) => ({ id, label, hint, ton
 const periodDays = (value) => (value === "ALL" ? 9999 : Number(value));
 
 /**
- * The fields resolveApprovalRoute (Components/Approval) reads, under the names it reads them,
- * so the View button opens the same screen the job's other links open.
+ * The fields resolveViewRoute (viewRoute.js) reads, under the names the Approval route helpers
+ * read them, so the View button opens the selected role's page for the job.
  */
 const routeFields = (r) => ({
   id: r.id,

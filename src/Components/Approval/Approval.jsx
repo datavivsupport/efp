@@ -324,6 +324,8 @@ const Approval = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const id = searchParams.get("id");
+  // Set by the DMS dashboard's View button: the dashboard role the job was opened as.
+  const openedAsDashboardView = searchParams.has("as");
   const user = useSelector((state) => state.auth.user);
   const [loading, setLoading] = useState(false);
   const actionThrottleRef = useRef(false);
@@ -592,11 +594,14 @@ const Approval = () => {
         //  - Liner CS opening /approval?id= directly (notification, report link) -> their own page
         //  - CNF-only user on a Liner / Forwarding job without Transportation -> the view-only CNF page
         //  - Cross Trade, any role (email links) -> the same page the dashboard opens for them
+        // Opened from the DMS dashboard (?as=<selected role>, DmsDashboard/viewRoute.js): the
+        // selected role already chose this page, so only the Sales Executive's re-verify applies.
         const jobType = data?.job_type?.toUpperCase();
         const roles = computeUserRoles(user);
         const cnfWithoutTransport = (jobType === "LINER" || jobType === "FORWARDING")
           && !isCnfInvolved(data) && roles.isCNF && !roles.isCS && !roles.isAdmin;
-        const routeLikeDashboard = (jobType === "LINER" && roles.isCS) || cnfWithoutTransport || isCrossTradeJob(data);
+        const routeLikeDashboard = !openedAsDashboardView
+          && ((jobType === "LINER" && roles.isCS) || cnfWithoutTransport || isCrossTradeJob(data));
         const earlyRoute = salesReverifyPath(data, user)
           || (routeLikeDashboard ? resolveApprovalRoute(data, user) : null);
         if (earlyRoute) {
