@@ -13,6 +13,7 @@ import { confirmAction, confirmLeave } from "../utils/confirmAction";
 import { isWithinUploadLimit } from "../utils/fileSizeLimit";
 import { partitionDocuments } from "../utils/formMapper";
 import { getAdditionalDocs } from "../utils/additionalDocs";
+import { ACTING_ROLES, withActingRole } from "../utils/actingRole";
 import DocStatusTags from "../components/Common/DocStatusTags";
 import UploadButtonWithLimit from "../components/Common/UploadButtonWithLimit";
 import MultiFileViewer from "../../Viewer/MultiFileViewer";
@@ -269,7 +270,7 @@ const AccountsUpdatePage = ({ jobData, user }) => {
         remarks: values.approvalRemarks || "",
       };
 
-      const res = await apiClient.post(`/liner/sales-input/${id}/approve/`, payload);
+      const res = await apiClient.post(`/liner/sales-input/${id}/approve/`, withActingRole(payload, ACTING_ROLES.ACCOUNTANT));
       if (res.data.status === "success") {
         message.success(res.data.message || `${actionType} successfully`);
         setTimeout(() => navigate("/"), 1500);
@@ -294,7 +295,7 @@ const AccountsUpdatePage = ({ jobData, user }) => {
     setRejectionLoading(true);
     try {
       if (!(await confirmAction("reject", setRejectionLoading))) return;
-      const res = await apiClient.post(`/liner/sales-input/${id}/reject/`, { remarks: rejectionRemarks.trim() });
+      const res = await apiClient.post(`/liner/sales-input/${id}/reject/`, withActingRole({ remarks: rejectionRemarks.trim() }, ACTING_ROLES.ACCOUNTANT));
       if (res.data.status === "success") {
         message.success(res.data.message || "Job rejected successfully");
         setRejectionModalVisible(false);

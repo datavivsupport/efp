@@ -45,7 +45,9 @@ const ProtectedApprovalRoute = ({ routeKey, children }) => {
           setStatus("allowed");
           return;
         }
-        const viewOnly = stageOk ? viewOnlyReason({ routeKey, user, jobData: job, roles }) : null;
+        // Not this page's step (wrong role, or the job has moved on - e.g. a Sales HOD opening a
+        // job they already approved): open it view-only rather than "Not Authorized".
+        const viewOnly = viewOnlyReason({ routeKey, user, jobData: job, roles });
         setReason(viewOnly || "");
         setStatus(viewOnly ? "view-only" : "denied");
       } catch {

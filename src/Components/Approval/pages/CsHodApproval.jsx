@@ -32,6 +32,7 @@ import EquipmentTypeSelect from "../../SalesInput/EquipmentType";
 import CategorySelect from "../../SalesInput/Category";
 import Styles from "../Approval.module.css";
 import { usesDraftUploads } from "../utils/draftDocs";
+import { ACTING_ROLES, withActingRole } from "../utils/actingRole";
 
 const { TextArea } = Input;
 
@@ -400,10 +401,10 @@ const CsHodApprovalPage = ({ jobData: initialJob, user }) => {
         .filter(d => d.is_cs_hod_approved === false)
         .map(d => d.id);
 
-      payload = {
+      payload = withActingRole({
         remarks: approvalRemarks,
         approved_document_ids: unapprovedDocIds
-      };
+      }, ACTING_ROLES.CS_HOD);
 
       const res = await apiClient.post(endpoint, payload);
       if (res.data.status === "success") { message.success(res.data.message || "Approved successfully"); setTimeout(() => navigate("/"), 1500); }
@@ -430,9 +431,9 @@ const CsHodApprovalPage = ({ jobData: initialJob, user }) => {
     try {
       if (!(await confirmAction("reject", setRejectionLoading))) return;
       const endpoint = `/liner/sales-input/${id}/reject/`;
-      const payload = {
+      const payload = withActingRole({
         remarks: rejectionRemarks
-      };
+      }, ACTING_ROLES.CS_HOD);
 
       const res = await apiClient.post(endpoint, payload);
       if (res.data.status === "success") {

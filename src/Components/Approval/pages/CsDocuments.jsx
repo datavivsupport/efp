@@ -29,6 +29,7 @@ import { buildTransportationRows } from "../utils/payloadBuilders";
 import { mapJobToFormValues, partitionDocuments } from "../utils/formMapper";
 import { getAdditionalDocs, isMandatoryDocDeleteLocked } from "../utils/additionalDocs";
 import { createRemark, canDeleteRemark } from "../utils/remarksUtils";
+import { ACTING_ROLES, withActingRole } from "../utils/actingRole";
 import DocStatusTags from "../components/Common/DocStatusTags";
 import UploadButtonWithLimit from "../components/Common/UploadButtonWithLimit";
 import RejectionReasonBox from "../components/Common/RejectionReasonBox";
@@ -720,7 +721,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
       };
 
       const endpoint = `/liner/sales-input/${id}/approve/`;
-      const res = await apiClient.post(endpoint, payload);
+      const res = await apiClient.post(endpoint, withActingRole(payload, ACTING_ROLES.CS_TEAM));
       if (res.data.status === "success") { message.success(res.data.message || `${action} successfully`); setTimeout(() => navigate("/"), 1500); }
       else { message.error(res.data.message || "Action failed"); }
     } catch (err) { message.error(err.response?.data?.message || "Something went wrong"); }
@@ -745,9 +746,9 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
     try {
       if (!(await confirmAction("reject", setRejectionLoading))) return;
       const endpoint = `/liner/sales-input/${id}/reject/`;
-      const payload = {
+      const payload = withActingRole({
         remarks: rejectionRemarks
-      };
+      }, ACTING_ROLES.CS_TEAM);
 
       const res = await apiClient.post(endpoint, payload);
       if (res.data.status === "success") {

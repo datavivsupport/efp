@@ -56,6 +56,7 @@ import { uploadErrorMessage } from "../../../api/uploadError";
 import { deleteDocument } from "../../../utils/documentApi";
 import Styles from "../Approval.module.css";
 import { usesDraftUploads } from "../utils/draftDocs";
+import { ACTING_ROLES, withActingRole } from "../utils/actingRole";
 
 const { TextArea } = Input;
 const { Option } = Select;
@@ -433,7 +434,7 @@ const HodReviewPage = ({ jobData: initialJobData, user }) => {
       }
       
       const endpoint = actionType === "Submit" ? `/liner/sales-input/${id}/submit/` : actionType === "Approved" ? `/liner/sales-input/${id}/approve/` : `/liner/sales-input/${id}/reject/`;
-      const response = await apiClient.post(endpoint, payload);
+      const response = await apiClient.post(endpoint, withActingRole(payload, ACTING_ROLES.SALES_HOD));
       if (response.data.status === "success") { message.success(response.data.message || "Action Performed Successfully"); setTimeout(() => navigate("/"), 1500); }
       else { message.error(response.data.message || "Action failed"); }
     } catch (err) {
@@ -457,7 +458,7 @@ const HodReviewPage = ({ jobData: initialJobData, user }) => {
     setRejectionLoading(true);
     try {
       if (!(await confirmAction("reject", setRejectionLoading))) return;
-      const payload = { remarks: rejectionRemarks.trim() };
+      const payload = withActingRole({ remarks: rejectionRemarks.trim() }, ACTING_ROLES.SALES_HOD);
       const response = await apiClient.post(`/liner/sales-input/${id}/reject/`, payload);
       if (response.data.status === "success") {
         message.success(response.data.message || "Job rejected successfully");

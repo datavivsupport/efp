@@ -50,6 +50,7 @@ import { confirmAction, confirmLeave } from "../utils/confirmAction";
 import { isWithinUploadLimit } from "../utils/fileSizeLimit";
 import { savedDocIdSet, usesDraftUploads, isRejectedBackToCs, lockedDocIdSet } from "../utils/draftDocs";
 import { getAdditionalDocs } from "../utils/additionalDocs";
+import { ACTING_ROLES, withActingRole } from "../utils/actingRole";
 import { createRemark, canDeleteRemark } from "../utils/remarksUtils";
 import DocStatusTags from "../components/Common/DocStatusTags";
 import UploadButtonWithLimit from "../components/Common/UploadButtonWithLimit";
@@ -623,7 +624,7 @@ const CsUpdatePage = ({ jobData: initialJobData, user }) => {
       }
       
       const endpoint = actionType === "Submit" ? `/liner/sales-input/${id}/submit/` : actionType === "Approved" ? `/liner/sales-input/${id}/approve/` : `/liner/sales-input/${id}/reject/`;
-      const response = await apiClient.post(endpoint, payload);
+      const response = await apiClient.post(endpoint, withActingRole(payload, ACTING_ROLES.CS_TEAM));
       if (response.data.status === "success") { message.success(response.data.message || "Action Performed Successfully"); setTimeout(() => navigate("/"), 1500); }
       else { message.error(response.data.message || "Action failed"); }
     } catch (err) {
@@ -647,7 +648,7 @@ const CsUpdatePage = ({ jobData: initialJobData, user }) => {
     setRejectionLoading(true);
     try {
       if (!(await confirmAction("reject", setRejectionLoading))) return;
-      const payload = { remarks: rejectionRemarks.trim() };
+      const payload = withActingRole({ remarks: rejectionRemarks.trim() }, ACTING_ROLES.CS_TEAM);
       const response = await apiClient.post(`/liner/sales-input/${id}/reject/`, payload);
       if (response.data.status === "success") {
         message.success(response.data.message || "Job rejected successfully");

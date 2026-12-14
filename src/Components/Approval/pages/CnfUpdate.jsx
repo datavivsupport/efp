@@ -26,6 +26,7 @@ import { savedDocIdSet } from "../utils/draftDocs";
 import { buildCommonPayload, buildTransportationRows } from "../utils/payloadBuilders";
 import { createRemark, canDeleteRemark } from "../utils/remarksUtils";
 import { isCnfInvolved, normalizeBoolean, yesWhereFilesExist } from "../utils/formUtils";
+import { ACTING_ROLES, withActingRole } from "../utils/actingRole";
 import { DocSlot, RequirementSwitch } from "../components/CrossTrade/CrossTradeDocuments";
 import RejectionReasonBox from "../components/Common/RejectionReasonBox";
 import UploadButtonWithLimit from "../components/Common/UploadButtonWithLimit";
@@ -615,7 +616,7 @@ const CnfUpdatePage = ({ jobData: initialJob, user }) => {
         ? `/liner/sales-input/${id}/approve/`
         : `/liner/sales-input/${id}/reject/`;
 
-      const res = await apiClient.post(endpoint, payload);
+      const res = await apiClient.post(endpoint, withActingRole(payload, ACTING_ROLES.CNF_TEAM));
       if (res.data.status === "success") {
         // The job has left CNF's desk: no more saving from this page.
         setHasApproved(true);
@@ -647,7 +648,7 @@ const CnfUpdatePage = ({ jobData: initialJob, user }) => {
     setRejectionLoading(true);
     try {
       if (!(await confirmAction("reject", setRejectionLoading))) return;
-      const payload = { remarks: rejectionRemarks.trim() };
+      const payload = withActingRole({ remarks: rejectionRemarks.trim() }, ACTING_ROLES.CNF_TEAM);
       const res = await apiClient.post(`/liner/sales-input/${id}/reject/`, payload);
       if (res.data.status === "success") {
         message.success(res.data.message || "Job rejected successfully");

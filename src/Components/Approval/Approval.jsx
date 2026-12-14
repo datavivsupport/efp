@@ -9,6 +9,7 @@ import { isCnfInvolved, normalizeBoolean } from "./utils/formUtils";
 import { buildCommonPayload } from "./utils/payloadBuilders";
 import { validateApprovalAction } from "./utils/approvalValidations";
 import { isWithinUploadLimit } from "./utils/fileSizeLimit";
+import { actingRoleFromView, withActingRole } from "./utils/actingRole";
 import UploadButtonWithLimit from "./components/Common/UploadButtonWithLimit";
 import { deleteDocument } from "../../utils/documentApi";
 import { useNavigate, useSearchParams } from "react-router";
@@ -718,7 +719,8 @@ const Approval = () => {
           actionType === "Approved" ? `/liner/sales-input/${id}/approve/` :
             `/liner/sales-input/${id}/reject/`;
 
-      const response = await apiClient.post(endpoint, payload);
+      // Opened from the DMS dashboard: act as the role selected there.
+      const response = await apiClient.post(endpoint, withActingRole(payload, actingRoleFromView(searchParams.get("as"))));
 
       if (response.data.status === "success") {
         message.success(response.data.message || "Action Performed Successfully");
