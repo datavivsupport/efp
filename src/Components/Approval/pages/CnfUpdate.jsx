@@ -554,7 +554,6 @@ const CnfUpdatePage = ({ jobData: initialJob, user }) => {
     }
 
     if (throttle.current) return;
-    const approvalRemarks = form.getFieldValue("approvalRemarks");
 
     // Submitting stages require mandatory docs — same rule hasRequiredDocs enforces on the
     // Submit button: Liner needs the Haulier Cost Sheet, everyone else needs Haulier Note + Load List.
@@ -609,7 +608,6 @@ const CnfUpdatePage = ({ jobData: initialJob, user }) => {
         // left ed_selection unsaved and the page showed No again on reopening. Same as Save.
         ...(isLiner && !mandatoryDocsLocked && { ed_selection: edToggle ? "YES" : "NO" }),
         action,
-        remarks: approvalRemarks,
       };
 
       const endpoint = action === "Approved"
@@ -701,7 +699,8 @@ const CnfUpdatePage = ({ jobData: initialJob, user }) => {
           { remarks, otherCharges, jobData: initialJob, includeApprovalDetails: false }
         );
 
-        await apiClient.patch(`/liner/sales-input/${id}/`, payload);
+        // Saved as CNF Team: a user who is also Sales HOD is otherwise read-only here.
+        await apiClient.patch(`/liner/sales-input/${id}/`, withActingRole(payload, ACTING_ROLES.CNF_TEAM));
       }
 
 
@@ -724,11 +723,11 @@ const CnfUpdatePage = ({ jobData: initialJob, user }) => {
 
         if (CNF_POST_CS_HOD_STAGES.includes(currentStage)) {
        
-          const res = await apiClient.post(`/liner/sales-input/${id}/save-documents/`, cnfPayload);
+          const res = await apiClient.post(`/liner/sales-input/${id}/save-documents/`, withActingRole(cnfPayload, ACTING_ROLES.CNF_TEAM));
           if (typeof res.data?.message === "string") saveMessage = res.data.message;
         } else if (!canUpdateTransportation) {
           
-          await apiClient.patch(`/liner/sales-input/${id}/`, cnfPayload);
+          await apiClient.patch(`/liner/sales-input/${id}/`, withActingRole(cnfPayload, ACTING_ROLES.CNF_TEAM));
         }
       }
 
@@ -1100,10 +1099,6 @@ const CnfUpdatePage = ({ jobData: initialJob, user }) => {
           >
             <div style={{ display: open.approvalStatus ? "block" : "none" }}>
               <Table dataSource={history} columns={historyColumns} rowKey="id" pagination={false} size="small" scroll={{ x: 'max-content' }} />
-              <div style={{ marginTop: 16, padding: 16, backgroundColor: "#fff", borderRadius: 12, border: "1px solid #e0e7ff", boxShadow: "0 2px 8px rgba(0,0,0,0.05)" }}>
-                <Typography.Text strong style={{ display: "block", marginBottom: 12, color: "#1f2937" }}>Approval Remarks</Typography.Text>
-                <Form.Item name="approvalRemarks"><TextArea placeholder="Enter remarks for approval/rejection..." rows={3} style={{ borderRadius: 8 }} disabled={cnfNoRole} /></Form.Item>
-              </div>
             </div>
           </Card>
 

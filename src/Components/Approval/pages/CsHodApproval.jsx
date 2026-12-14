@@ -387,7 +387,6 @@ const CsHodApprovalPage = ({ jobData: initialJob, user }) => {
 
     // For Approval - proceed normally
     if (throttle.current) return;
-    const approvalRemarks = form.getFieldValue("approvalRemarks");
 
     throttle.current = true;
     setLoading(true);
@@ -402,7 +401,6 @@ const CsHodApprovalPage = ({ jobData: initialJob, user }) => {
         .map(d => d.id);
 
       payload = withActingRole({
-        remarks: approvalRemarks,
         approved_document_ids: unapprovedDocIds
       }, ACTING_ROLES.CS_HOD);
 
@@ -771,11 +769,6 @@ const CsHodApprovalPage = ({ jobData: initialJob, user }) => {
                   { title: "Remarks", dataIndex: "remarks", width: 320, render: (value) => <RemarksCell value={value} /> },
                   { title: "Updated Date", dataIndex: "created_at", render: (d) => d ? dayjs(d).tz("Asia/Dubai").format("DD-MM-YYYY HH:mm") : "N/A" }
                 ]} rowKey="id" pagination={false} size="small" scroll={{ x: 'max-content' }} />
-
-                <div style={{ marginTop: 16, padding: 16, backgroundColor: "#fff", borderRadius: 12, border: "1px solid #e0e7ff", boxShadow: "0 2px 8px rgba(0,0,0,0.05)" }}>
-                  <Typography.Text strong style={{ display: "block", marginBottom: 12, color: "#1f2937" }}>Approval Remarks</Typography.Text>
-                  <Form.Item name="approvalRemarks"><TextArea placeholder="Enter final approval remarks..." rows={3} style={{ borderRadius: 8 }} /></Form.Item>
-                </div>
               </div>
             </Card>
 

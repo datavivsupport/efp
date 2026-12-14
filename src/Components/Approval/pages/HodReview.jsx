@@ -426,11 +426,11 @@ const HodReviewPage = ({ jobData: initialJobData, user }) => {
       if (actionType === "Rejected") {
         // For rejection - send only remarks
         payload = {
-          remarks: remarksVal || form.getFieldValue("approvalRemarks") || "Rejected by HOD"
+          remarks: remarksVal || "Rejected by HOD"
         };
       } else {
         // For Submit/Approve - send full payload
-        payload = { ...getCommonPayload(values), action: actionType, remarks: remarksVal || form.getFieldValue("approvalRemarks") };
+        payload = { ...getCommonPayload(values), action: actionType, remarks: remarksVal };
       }
       
       const endpoint = actionType === "Submit" ? `/liner/sales-input/${id}/submit/` : actionType === "Approved" ? `/liner/sales-input/${id}/approve/` : `/liner/sales-input/${id}/reject/`;
@@ -716,12 +716,6 @@ const HodReviewPage = ({ jobData: initialJobData, user }) => {
           <Card className={Styles.card} bordered title={<CardHeader icon="mdi:check-decagram-outline" title="APPROVAL STATUS & HISTORY" open={open.approvalStatus} onToggle={() => toggle("approvalStatus")} />}>
             <div style={{ display: open.approvalStatus ? "block" : "none" }}>
               <Table dataSource={approvalHistory} columns={approvalColumns} rowKey="id" pagination={false} size="small" scroll={{ x: 'max-content' }} />
-              {!isTerminal && canApprove && (
-                <div style={{ marginTop: 16, padding: 16, backgroundColor: "#fff", borderRadius: 12, border: "1px solid #e0e7ff", boxShadow: "0 2px 8px rgba(0,0,0,0.05)" }}>
-                  <Typography.Text strong style={{ display: "block", marginBottom: 12, color: "#1f2937" }}>Approval Remarks</Typography.Text>
-                  <Form.Item name="approvalRemarks"><TextArea placeholder="Enter remarks for approval/rejection..." rows={3} style={{ borderRadius: 8 }} /></Form.Item>
-                </div>
-              )}
             </div>
           </Card>
 

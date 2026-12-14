@@ -267,7 +267,7 @@ const AccountsUpdatePage = ({ jobData, user }) => {
         carrier_name_2: values.carrier_name_2,
         account_remarks: values.account_remarks,
         action: actionType,
-        remarks: values.approvalRemarks || "",
+        remarks: "",
       };
 
       const res = await apiClient.post(`/liner/sales-input/${id}/approve/`, withActingRole(payload, ACTING_ROLES.ACCOUNTANT));

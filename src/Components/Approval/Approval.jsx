@@ -711,7 +711,7 @@ const Approval = () => {
       const payload = {
         ...getCommonPayload(values, !isHOD),
         action: actionType,
-        remarks: remarksVal || form.getFieldValue("approvalRemarks"),
+        remarks: remarksVal,
       };
 
       const endpoint =

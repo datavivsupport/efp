@@ -44,8 +44,8 @@ const refDay = (asOf) => {
 /** The views this page can draw. */
 export const VIEW_KEYS = ["sales_exec", "sales_hod", "cs", "cnf", "cs_hod", "accounts"];
 
-/** Views with a drafts tab (backend constants.DRAFT_TAB_VIEWS); team views have none. */
-const DRAFT_TAB_VIEWS = ["sales_exec", "sales_hod", "cs_hod"];
+/** Views with a drafts tab (backend constants.DRAFT_TAB_VIEWS); team views and the CS HOD have none. */
+const DRAFT_TAB_VIEWS = ["sales_exec", "sales_hod"];
 
 /**
  * API views payload -> { default, views: [{ value, label }] }, keeping only views this page

@@ -664,7 +664,6 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
 
     // For Approval - proceed normally
     if (throttle.current) return;
-    const approvalRemarks = form.getFieldValue("approvalRemarks");
     // Cross Trade with CS HOD = No: no CS HOD is selected or sent
     const csHodValue = csHodRequired ? form.getFieldValue("cs_hod") : null;
 
@@ -690,7 +689,6 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
 
       const payload = {
         action,
-        remarks: approvalRemarks,
         cs_hod: csHodValue ? String(csHodValue) : null,
         ...crossTradeRequirementFlags(),
         ...containerRowsPayload(),
@@ -1218,10 +1216,6 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
                   { title: "Remarks", dataIndex: "remarks", width: 320, render: (value) => <RemarksCell value={value} /> },
                   { title: "Updated Date", dataIndex: "created_at", render: (d) => d ? dayjs(d).tz("Asia/Dubai").format("DD-MM-YYYY HH:mm") : "N/A" }
                 ]} rowKey="id" pagination={false} size="small" scroll={{ x: 'max-content' }} />
-                <div style={{ marginTop: 16, padding: 16, backgroundColor: "#fff", borderRadius: 12, border: "1px solid #e0e7ff", boxShadow: "0 2px 8px rgba(0,0,0,0.05)" }}>
-                  <Typography.Text strong style={{ display: "block", marginBottom: 12, color: "#1f2937" }}>Approval Remarks</Typography.Text>
-                  <Form.Item name="approvalRemarks"><TextArea placeholder="Enter remarks for approval/rejection..." rows={3} style={{ borderRadius: 8 }} /></Form.Item>
-                </div>
               </div>
             </Card>
 
