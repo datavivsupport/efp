@@ -1107,7 +1107,7 @@ const CnfUpdatePage = ({ jobData: initialJob, user }) => {
             {forwardingClosed ? null : cnfNoRole ? (
               <Button
                 size="large"
-                onClick={() => navigate("/")}
+                data-leave disabled={false} onClick={() => confirmLeave(navigate)}
                 icon={<Icon icon="mdi:close" />}
                 style={{ borderRadius: 8, height: 48, padding: "0 40px", fontSize: 16, fontWeight: '600' }}
               >
@@ -1149,7 +1149,7 @@ const CnfUpdatePage = ({ jobData: initialJob, user }) => {
                 </Button>
                 <Button
                   size="large"
-                  onClick={() => confirmLeave(navigate)}
+                  data-leave disabled={false} onClick={() => confirmLeave(navigate)}
                   icon={<Icon icon="mdi:close" />}
                   style={{ borderRadius: 8, height: 48, padding: "0 40px", fontSize: 16, fontWeight: '600' }}
                 >
@@ -1186,7 +1186,7 @@ const CnfUpdatePage = ({ jobData: initialJob, user }) => {
                   )}
                   <Button
                     size="large"
-                    onClick={() => confirmLeave(navigate)}
+                    data-leave disabled={false} onClick={() => confirmLeave(navigate)}
                     icon={<Icon icon="mdi:close" />}
                     style={{ borderRadius: 8, height: 48, padding: "0 40px", fontSize: 16, fontWeight: '600' }}
                   >

@@ -24,7 +24,7 @@ import { createRemark, canDeleteRemark } from "../utils/remarksUtils";
 import DocStatusTags from "../components/Common/DocStatusTags";
 import UploadButtonWithLimit from "../components/Common/UploadButtonWithLimit";
 import CrossTradeDocuments, { Gate, DocSlot, RequirementSwitch } from "../components/CrossTrade/CrossTradeDocuments";
-import { isCrossTradeJob } from "../utils/jobContextUtils";
+import { hasOptionalCsHod, isCrossTradeJob, isWithCsHod } from "../utils/jobContextUtils";
 import { confirmAction, confirmLeave } from "../utils/confirmAction";
 import { isWithinUploadLimit } from "../utils/fileSizeLimit";
 import { isCnfInvolved, normalizeBoolean } from "../utils/formUtils";
@@ -205,6 +205,10 @@ const CsHodApprovalPage = ({ jobData: initialJob, user }) => {
 
   // Check if there are any unapproved documents
   const hasPendingDocuments = (initialJob?.documents || []).some(d => d.is_cs_hod_approved === false);
+
+  // Liner / Cross Trade: the CS HOD acts whenever the job is with them, also when no document
+  // waits for approval (a CS HOD selected while the job was with Accounts).
+  const isCsHodTurn = hasOptionalCsHod(initialJob) && isWithCsHod(initialJob);
 
   // Disable if job is rejected
   const isDisabled = initialJob?.status?.includes("REJECTED");
@@ -500,7 +504,7 @@ const CsHodApprovalPage = ({ jobData: initialJob, user }) => {
           })),
         ],
       };
-      const res = await apiClient.patch(`/liner/sales-input/${id}/`, payload);
+      const res = await apiClient.patch(`/liner/sales-input/${id}/`, isCsHodTurn ? withActingRole(payload, ACTING_ROLES.CS_HOD) : payload);
       if (res.data.status === "success" || res.status === 200 || res.status === 201) {
         message.success(res.data.message || "Saved successfully");
       } else {
@@ -774,7 +778,7 @@ const CsHodApprovalPage = ({ jobData: initialJob, user }) => {
 
             {/* ACTION BUTTONS (BOTTOM CENTER) */}
             <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'center', gap: 16, width: '100%', paddingBottom: '40px', flexWrap: 'wrap' }}>
-              {(hasPendingDocuments || isDisabled) && (
+              {(hasPendingDocuments || isDisabled || isCsHodTurn) && (
                 <>
                   <Button
                     size="large"
@@ -812,7 +816,7 @@ const CsHodApprovalPage = ({ jobData: initialJob, user }) => {
               )}
               <Button
                 size="large"
-                onClick={() => confirmLeave(navigate)}
+                data-leave disabled={false} onClick={() => confirmLeave(navigate)}
                 icon={<Icon icon="mdi:close" />}
                 style={{ borderRadius: 8, height: 48, padding: "0 40px", fontSize: 16, fontWeight: '600' }}
               >

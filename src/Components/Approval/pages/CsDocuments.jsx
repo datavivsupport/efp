@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useMemo, createContext, useContext } from "react";
 import { useNavigate, useParams } from "react-router";
 import {
-  Card, Row, Col, Typography, Tag, Table, Button,
+  Alert, Card, Row, Col, Typography, Tag, Table, Button,
   Input, InputNumber, Space, Spin, Modal, message, Upload, Select, Form, Checkbox, DatePicker, Switch
 } from "antd";
 import { Icon } from "@iconify/react";
@@ -20,7 +20,7 @@ import { uploadErrorMessage } from "../../../api/uploadError";
 import { deleteDocument } from "../../../utils/documentApi";
 import { computeUserRoles } from "../utils/roleUtils";
 import { isCnfDataVisibleToCS, canCSEditPlacement } from "../utils/sectionLocks";
-import { isCsDocumentsSubmitted, isCrossTradeJob, isWorkflowCompleted, isJobRejected } from "../utils/jobContextUtils";
+import { hasOptionalCsHod, isCsDocumentsSubmitted, isCrossTradeJob, isWithCsHod, isWorkflowCompleted, isJobRejected } from "../utils/jobContextUtils";
 import { confirmAction, confirmLeave } from "../utils/confirmAction";
 import { isWithinUploadLimit } from "../utils/fileSizeLimit";
 import { savedDocIdSet, usesDraftUploads, isRejectedBackToCs, isCsOwnedDoc, lockedDocIdSet } from "../utils/draftDocs";
@@ -70,7 +70,7 @@ const CardHeader = ({ icon, title, open, onToggle }) => (
 /* ── File chip list for uploads ── */
 // Liner: until CS submits the documents, any CS user may delete files in the open slots
 const CsPreSubmitDeleteContext = createContext(false);
-// Forwarding / Liner / Cross Trade job completed: every upload slot on the page is closed
+// Job completed, or (Liner / Cross Trade) with the CS HOD: every upload slot on the page is closed
 const JobCompletedLockContext = createContext(false);
 
 const FileChipList = ({ files, color = "blue", onRemove, onPreview, onRemarkChange, disabled, user, isAdmin, additionalFiles = [], showStatus = false, deleteLocked = false, submittedAtStage, savedDocIds, preSubmitDelete = false }) => (
@@ -386,6 +386,9 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
   // Forwarding / Liner / Cross Trade at stage 9: no uploads, no Save / Submit / Reject - only Cancel
   // (the backend refuses uploads on a completed job too)
   const jobCompleted = (isLiner || isCrossTrade || isForwarding) && currentStage === "9";
+  // Liner / Cross Trade, job with the CS HOD: CS Team may Save the details it can edit here, but
+  // documents, Yes/No, the CS HOD, Submit and Reject stay locked while the CS HOD reviews.
+  const savesDetailsOnly = hasOptionalCsHod(initialJob) && isWithCsHod(initialJob) && !isAdmin;
   // Liner: CS may add container rows and edit saved ones only while the job is at CS level here -
   // stage 4 (LPO / Invoice), the first pass or sent back by CS HOD / Accounts - until CS submits.
   // Once it has moved on (CS HOD, Accounts, Pending Docs, Completed) the rows are read-only for CS,
@@ -445,6 +448,10 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
   const csHodFlag = csHodOptional ? csHodForced && !!csHodWatched : csHodForced;
  
   const isROReqCT = normalizeBoolean(initialJob?.is_release_order_required);
+  // Forwarding / Liner: a Release Order deleted after CS HOD / Accounts rejected the job must be
+  // uploaded again before CS submits (the backend checks the same). Cross Trade goes back to
+  // Booking Details, which has its own check.
+  const releaseOrderMissing = (isForwarding || isLiner) && isROReqCT && !releaseOrderFiles.length;
  
   const isBOCReqCT = normalizeBoolean(Form.useWatch("is_boc_required", form), initialJob?.is_boc_required ?? true);
   
@@ -669,6 +676,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
 
     if (action === "Approved") {
       const missing = [];
+      if (releaseOrderMissing) missing.push("Release Order");
       if (lpoRequired && !lpoFiles.length) missing.push("LPO");
       if (invoiceRequired && !invoiceFiles.length) missing.push("Invoice");
       if (csHodRequired && !csHodValue && !csHodOptional) missing.push("CS HOD");
@@ -776,8 +784,11 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
       const resolved = await uploadAllPending();
       const payload = {
         general_remarks: remarks,
-        cs_hod: csHodRequired && form.getFieldValue("cs_hod") ? String(form.getFieldValue("cs_hod")) : null,
-        ...crossTradeRequirementFlags(),
+        ...(!savesDetailsOnly && {
+          cs_hod: csHodRequired && form.getFieldValue("cs_hod") ? String(form.getFieldValue("cs_hod")) : null,
+          ...crossTradeRequirementFlags(),
+          documents: buildDocPayload(withExecutiveDocs(resolved)),
+        }),
         ...containerRowsPayload(),
         booking_vessel: form.getFieldValue("booking_vessel"),
         booking_voyage: form.getFieldValue("booking_voyage"),
@@ -787,7 +798,6 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
         vsl_latest_eta: form.getFieldValue("vsl_latest_eta") ? form.getFieldValue("vsl_latest_eta").format("YYYY-MM-DD") : null,
         vsl_etd: form.getFieldValue("vsl_etd") ? form.getFieldValue("vsl_etd").format("YYYY-MM-DD") : null,
         pod_eta: form.getFieldValue("pod_eta") ? form.getFieldValue("pod_eta").format("YYYY-MM-DD") : null,
-        documents: buildDocPayload(withExecutiveDocs(resolved)),
         ...(canEditPlacement && { transportation_rows: buildTransportationRows(form.getFieldsValue()) }),
         approval_details: {
           afsys_job_no: form.getFieldValue("afsys_job_no"),
@@ -803,7 +813,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
           other_charges_remarks: form.getFieldValue("other_charges_remarks") || "",
         },
       };
-      const res = await apiClient.patch(`/liner/sales-input/${id}/`, payload);
+      const res = await apiClient.patch(`/liner/sales-input/${id}/`, withActingRole(payload, ACTING_ROLES.CS_TEAM));
       if (res.data.status === "success" || res.status === 200 || res.status === 201) {
         message.success(res.data.message || "Saved successfully");
         setSavedDocIds(new Set(Object.values(resolved).flat()
@@ -835,8 +845,11 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
       <div style={{ padding: "10px 20px 20px 20px", backgroundColor: "#eff8ff", minHeight: "100vh" }}>
         <Spin spinning={loading}>
           <CsPreSubmitDeleteContext.Provider value={csPreSubmitDelete}>
-          <JobCompletedLockContext.Provider value={jobCompleted}>
+          <JobCompletedLockContext.Provider value={jobCompleted || savesDetailsOnly}>
           <Form form={form} layout="vertical">
+            {savesDetailsOnly && (
+              <Alert type="info" showIcon style={{ marginBottom: 12 }} title="This job is with the CS HOD. You can save details only." />
+            )}
 
             {/* EXPORT DETAILS */}
             <Card className={Styles.card} bordered title={<CardHeader icon="basil:document-solid" title="EXPORT DETAILS" open={open.export} onToggle={() => toggle("export")} />}>
@@ -983,7 +996,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
                   <Col xs={24} md={24}><Form.Item className={Styles.formLabel} label="Booking Remarks" name="booking_remarks"><TextArea placeholder="Booking Remarks" disabled={!canEditBookingTechnical} variant={canEditBookingTechnical ? "outlined" : "filled"} autoSize={{ minRows: 2 }} /></Form.Item></Col>
                 </Row>
                 {!isCrossTrade && !isLiner && <Row gutter={[16, 16]} style={{ marginTop: 12 }}>
-                  <Col xs={24} md={12}><Form.Item label="Release Order(s)" className={Styles.formLabel}><DocUploadField label="Release Order" files={releaseOrderFiles} setFiles={setReleaseOrderFiles} salesInputId={id} docType="Release Order" category="booking" onPreview={openPreview} savedDocIds={savedDocIds} user={user} isAdmin={canEditBookingTechnical} disabled={!isForwarding && !canEditBookingTechnical} /></Form.Item></Col>
+                  <Col xs={24} md={12}><Form.Item label={<span>Release Order(s) {isForwarding && isROReqCT && <span style={{ color: "#ff4d4f" }}>*</span>}</span>} className={Styles.formLabel}><DocUploadField label="Release Order" files={releaseOrderFiles} setFiles={setReleaseOrderFiles} salesInputId={id} docType="Release Order" category="booking" onPreview={openPreview} savedDocIds={savedDocIds} user={user} isAdmin={canEditBookingTechnical} disabled={!isForwarding && !canEditBookingTechnical} /></Form.Item></Col>
                   <Col xs={24} md={12}><Form.Item label="BOC Attachment" className={Styles.formLabel}><DocUploadField label="BOC" files={bocFiles} setFiles={setBocFiles} salesInputId={id} docType="BOC" category="booking" onPreview={openPreview} savedDocIds={savedDocIds} user={user} isAdmin={isAdmin} disabled={!canEditBocAttachment} /></Form.Item></Col>
                 </Row>}
 
@@ -991,7 +1004,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
                 {isLiner && (
                   <Gate title="Release Order & BOC" description="Release Order and BOC Yes/No are set on the CS Update stage. Uploads open when the answer is Yes.">
                     <DocSlot
-                      label="Release Order(s)"
+                      label={<span>Release Order(s) {isROReqCT && <span style={{ color: "#ff4d4f" }}>*</span>}</span>}
                       rule={isROReqCT ? "required" : "notRequired"}
                       toggle={{ label: "Required?", node: <RequirementSwitch value={isROReqCT} /> }}
                       hint={!isROReqCT ? "Not needed." : null}
@@ -1024,7 +1037,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
                         <DocSlot
                           label="ED"
                           rule={edToggle ? "optional" : "notRequired"}
-                          toggle={{ label: "Required?", node: <RequirementSwitch name="ed_selection" hasFiles={edFiles.length > 0} /> }}
+                          toggle={{ label: "Required?", node: <RequirementSwitch disabled={savesDetailsOnly} name="ed_selection" hasFiles={edFiles.length > 0} /> }}
                           hint={!edToggle ? "Not needed. Choose Yes to upload." : edFiles.length ? YES_LOCKED_HINT : "Optional — you can submit without uploading."}
                         >
                           <DocUploadField ownerOnlyDelete label="ED" files={edFiles} setFiles={setEdFiles} salesInputId={id} docType="ED" category="financial" onPreview={openPreview} savedDocIds={savedDocIds} user={user} isAdmin={isAdmin} disabled={!edToggle} />
@@ -1063,7 +1076,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
                   <DocSlot label="Release Order(s)" rule={isROReqCT ? "required" : "notRequired"} toggle={{ label: "Required?", node: <RequirementSwitch value={isROReqCT} /> }} hint={!isROReqCT ? "Not needed." : null}>
                     <DocUploadField label="Release Order" files={releaseOrderFiles} setFiles={setReleaseOrderFiles} salesInputId={id} docType="Release Order" category="booking" onPreview={openPreview} savedDocIds={savedDocIds} user={user} isAdmin={canEditBookingTechnical} disabled={!canEditBookingTechnical || !isROReqCT} />
                   </DocSlot>
-                  <DocSlot label="BOC Attachment" rule={isBOCReqCT ? "required" : "notRequired"} toggle={{ label: "Required?", node: <RequirementSwitch name="is_boc_required" hasFiles={bocFiles.length > 0} /> }} hint={isBOCReqCT && bocFiles.length > 0 ? YES_LOCKED_HINT : !isBOCReqCT ? "Not needed. Choose Yes to upload." : null}>
+                  <DocSlot label="BOC Attachment" rule={isBOCReqCT ? "required" : "notRequired"} toggle={{ label: "Required?", node: <RequirementSwitch disabled={savesDetailsOnly} name="is_boc_required" hasFiles={bocFiles.length > 0} /> }} hint={isBOCReqCT && bocFiles.length > 0 ? YES_LOCKED_HINT : !isBOCReqCT ? "Not needed. Choose Yes to upload." : null}>
                     <DocUploadField label="BOC" files={bocFiles} setFiles={setBocFiles} salesInputId={id} docType="BOC" category="booking" onPreview={openPreview} savedDocIds={savedDocIds} user={user} isAdmin={isAdmin} disabled={!canEditBocAttachment || !isBOCReqCT} />
                   </DocSlot>
                 </Gate>
@@ -1071,7 +1084,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
                   <DocSlot
                     label="LPO"
                     rule={lpoRequired ? "required" : "notRequired"}
-                    toggle={{ label: "Required?", node: <RequirementSwitch name="is_lpo_required" hasFiles={lpoFiles.length > 0} /> }}
+                    toggle={{ label: "Required?", node: <RequirementSwitch disabled={savesDetailsOnly} name="is_lpo_required" hasFiles={lpoFiles.length > 0} /> }}
                     hint={!lpoRequired ? "Not needed. Choose Yes to upload." : !lpoFiles.length ? "Must be uploaded before you submit." : YES_LOCKED_HINT}
                     warn={lpoRequired && !lpoFiles.length}
                   >
@@ -1080,7 +1093,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
                   <DocSlot
                     label="Invoice"
                     rule={invoiceRequired ? "required" : "notRequired"}
-                    toggle={{ label: "Required?", node: <RequirementSwitch name="is_invoice_required" hasFiles={invoiceFiles.length > 0} /> }}
+                    toggle={{ label: "Required?", node: <RequirementSwitch disabled={savesDetailsOnly} name="is_invoice_required" hasFiles={invoiceFiles.length > 0} /> }}
                     hint={!invoiceRequired ? "Not needed. Choose Yes to upload." : !invoiceFiles.length ? "Must be uploaded before you submit." : YES_LOCKED_HINT}
                     warn={invoiceRequired && !invoiceFiles.length}
                   >
@@ -1095,12 +1108,12 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
                       : "Not required — LPO, Invoice and Agent Debit/Credit Note are all No."}
                   >
                     {csHodRequired
-                      ? <Form.Item name="cs_hod" rules={[{ required: !isCrossTrade, message: "Required" }]}><Select placeholder="Select CS HOD (optional)" allowClear options={csHodOptions} showSearch optionFilterProp="label" optionRender={renderUserOption} labelRender={renderUserLabel(csHodOptions)} /></Form.Item>
+                      ? <Form.Item name="cs_hod" rules={[{ required: !isCrossTrade, message: "Required" }]}><Select placeholder="Select CS HOD (optional)" disabled={savesDetailsOnly} allowClear options={csHodOptions} showSearch optionFilterProp="label" optionRender={renderUserOption} labelRender={renderUserLabel(csHodOptions)} /></Form.Item>
                       : <Typography.Text type="secondary" style={{ fontSize: 13 }}>CS HOD approval skipped.</Typography.Text>}
                   </DocSlot>
                   <DocSlot
                     label="Pre-Alert"
-                    toggle={{ label: "Required?", node: <RequirementSwitch name="is_pre_alert_required" hasFiles={preAlertFiles.length > 0} /> }}
+                    toggle={{ label: "Required?", node: <RequirementSwitch disabled={savesDetailsOnly} name="is_pre_alert_required" hasFiles={preAlertFiles.length > 0} /> }}
                     hint={preAlertToggle && preAlertFiles.length > 0 ? YES_LOCKED_HINT : !preAlertToggle ? "Not needed. Choose Yes to upload." : "Optional — not required before submit."}
                   >
                     <DocUploadField label="Pre-Alert" files={preAlertFiles} setFiles={setPreAlertFiles} salesInputId={id} docType="PRE-ALERT" category="financial" onPreview={openPreview} savedDocIds={savedDocIds} user={user} isAdmin={isAdmin} disabled={!preAlertToggle} />
@@ -1116,7 +1129,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
                   <DocSlot
                     label="Agent Debit/Credit Note"
                     rule={agentDebitCreditToggle ? "required" : "notRequired"}
-                    toggle={{ label: "Required?", node: <RequirementSwitch name="is_agent_debit_credit_required" hasFiles={agentDebitCreditFiles.length > 0} /> }}
+                    toggle={{ label: "Required?", node: <RequirementSwitch disabled={savesDetailsOnly} name="is_agent_debit_credit_required" hasFiles={agentDebitCreditFiles.length > 0} /> }}
                     hint={!agentDebitCreditToggle ? "Not needed. Choose Yes to upload." : !agentDebitCreditFiles.length ? "Must be uploaded before you submit." : YES_LOCKED_HINT}
                     warn={agentDebitCreditToggle && !agentDebitCreditFiles.length}
                   >
@@ -1134,7 +1147,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
                     <DocSlot
                       label={<span>LPO{lpoRequired && <span style={{ color: "#ff4d4f" }}>*</span>}</span>}
                       rule={lpoRequired ? "required" : "notRequired"}
-                      toggle={{ label: "Required?", node: <RequirementSwitch name="is_lpo_required" hasFiles={lpoFiles.length > 0} /> }}
+                      toggle={{ label: "Required?", node: <RequirementSwitch disabled={savesDetailsOnly} name="is_lpo_required" hasFiles={lpoFiles.length > 0} /> }}
                       hint={!lpoRequired ? "Not needed. Choose Yes to upload." : lpoFiles.length ? YES_LOCKED_HINT : null}
                     >
                       <DocUploadField label="LPO" files={lpoFiles} setFiles={setLpoFiles} salesInputId={id} docType="LPO" category="financial" onPreview={openPreview} savedDocIds={savedDocIds} user={user} isAdmin={isAdmin} additionalFiles={getAdditionalDocs(lpoFiles)} showStatus disabled={!lpoRequired} deleteLocked={lpoInvoiceDeleteLocked} submittedAtStage={4} />
@@ -1142,14 +1155,14 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
                     <DocSlot
                       label={<span>Invoice{invoiceRequired && <span style={{ color: "#ff4d4f" }}>*</span>}</span>}
                       rule={invoiceRequired ? "required" : "notRequired"}
-                      toggle={{ label: "Required?", node: <RequirementSwitch name="is_invoice_required" hasFiles={invoiceFiles.length > 0} /> }}
+                      toggle={{ label: "Required?", node: <RequirementSwitch disabled={savesDetailsOnly} name="is_invoice_required" hasFiles={invoiceFiles.length > 0} /> }}
                       hint={!invoiceRequired ? "Not needed. Choose Yes to upload." : invoiceFiles.length ? YES_LOCKED_HINT : null}
                     >
                       <DocUploadField label="Invoice" files={invoiceFiles} setFiles={setInvoiceFiles} salesInputId={id} docType="Invoice" category="financial" onPreview={openPreview} savedDocIds={savedDocIds} user={user} isAdmin={isAdmin} additionalFiles={getAdditionalDocs(invoiceFiles)} showStatus disabled={!invoiceRequired} deleteLocked={lpoInvoiceDeleteLocked} submittedAtStage={4} />
                     </DocSlot>
                     <DocSlot
                       label="Pre-Alert"
-                      toggle={{ label: "Required?", node: <RequirementSwitch name="is_pre_alert_required" hasFiles={preAlertFiles.length > 0} /> }}
+                      toggle={{ label: "Required?", node: <RequirementSwitch disabled={savesDetailsOnly} name="is_pre_alert_required" hasFiles={preAlertFiles.length > 0} /> }}
                       hint={preAlertToggle && preAlertFiles.length > 0 ? YES_LOCKED_HINT : !preAlertToggle ? "Not needed. Choose Yes to upload." : "Optional — not required before submit."}
                     >
                       <DocUploadField label="Pre-Alert" files={preAlertFiles} setFiles={setPreAlertFiles} salesInputId={id} docType="PRE-ALERT" category="financial" onPreview={openPreview} savedDocIds={savedDocIds} user={user} isAdmin={isAdmin} disabled={!preAlertToggle} />
@@ -1166,7 +1179,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
                         : "Not required — LPO and Invoice are both No."}
                     >
                       {csHodRequired
-                        ? <Form.Item name="cs_hod" rules={[{ required: !csHodOptional, message: "Required" }]}><Select placeholder="Select CS HOD (optional)" allowClear options={csHodOptions} showSearch optionFilterProp="label" optionRender={renderUserOption} labelRender={renderUserLabel(csHodOptions)} /></Form.Item>
+                        ? <Form.Item name="cs_hod" rules={[{ required: !csHodOptional, message: "Required" }]}><Select placeholder="Select CS HOD (optional)" disabled={savesDetailsOnly} allowClear options={csHodOptions} showSearch optionFilterProp="label" optionRender={renderUserOption} labelRender={renderUserLabel(csHodOptions)} /></Form.Item>
                         : <Typography.Text type="secondary" style={{ fontSize: 13 }}>CS HOD approval skipped.</Typography.Text>}
                     </DocSlot>
                   </Gate>
@@ -1239,7 +1252,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
                     onClick={() => handleAction("Approved")}
                     icon={<Icon icon="mdi:check-circle" />}
                     loading={loading}
-                    disabled={isDocumentUploading || loading}
+                    disabled={savesDetailsOnly || isDocumentUploading || loading}
                     style={{ borderRadius: 8, height: 48, padding: "0 40px", backgroundColor: "#10b981", borderColor: "#10b981", fontSize: 16, fontWeight: '600' }}
                   >
                     Submit Documents & Approve
@@ -1251,7 +1264,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
                       onClick={() => handleAction("Rejected")}
                       icon={<Icon icon="mdi:close-circle" />}
                       loading={rejectionLoading}
-                      disabled={forwardingRejectDisabled || isDocumentUploading || rejectionLoading}
+                      disabled={savesDetailsOnly || forwardingRejectDisabled || isDocumentUploading || rejectionLoading}
                       style={{ borderRadius: 8, height: 48, padding: "0 40px", fontSize: 16, fontWeight: '600' }}
                     >
                       Reject
@@ -1261,7 +1274,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
               )}
               <Button
                 size="large"
-                onClick={() => confirmLeave(navigate)}
+                data-leave disabled={false} onClick={() => confirmLeave(navigate)}
                 icon={<Icon icon="mdi:close" />}
                 style={{ borderRadius: 8, height: 48, padding: "0 40px", fontSize: 16, fontWeight: '600' }}
               >

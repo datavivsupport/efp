@@ -5,13 +5,14 @@
   margin: 12px 16px;
 }
 
-/* Controls the page itself leaves enabled must not look usable either. */
-.page :global(.ant-btn:not([data-preview])),
+/* Controls the page itself leaves enabled must not look usable either. Document previews
+   (data-preview) and the page's Cancel (data-leave) stay usable, so they keep their normal look. */
+.page :global(.ant-btn:not([data-preview]):not([data-leave])),
 .page :global(.ant-upload),
 .page :global(.ant-upload) * {
   cursor: not-allowed;
 }
 
-.page :global(.ant-btn:not(:disabled):not([data-preview])) {
+.page :global(.ant-btn:not(:disabled):not([data-preview]):not([data-leave])) {
   opacity: 0.5;
 }

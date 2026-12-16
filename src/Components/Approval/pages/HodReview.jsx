@@ -322,9 +322,13 @@ const HodReviewPage = ({ jobData: initialJobData, user }) => {
     isCNFDone: !!jobData?.is_cnf_done, 
     isCNFStage: false, 
     isCSHODStage: false, 
-    isThisJobsCSHOD: String(user?.id) === String(jobData?.cs_hod), 
+    isThisJobsCSHOD: String(user?.id) === String(jobData?.cs_hod),
     stage2,
   });
+  // Approve / Reject only while the job is waiting for the Sales HOD. Once approved
+  // (is_hod_approved), only Cancel - as on the CS HOD page. The backend sets it back to
+  // false when the job comes back to Sales, so the buttons return when there is work again.
+  const showApproveActions = !isTerminal && canApprove && !jobData?.is_hod_approved;
 
   const openPreview = (filesArray, localIdx) => {
     const urls = filesArray.map((f) => f.url || f.file_url).filter(Boolean);
@@ -728,40 +732,42 @@ const HodReviewPage = ({ jobData: initialJobData, user }) => {
           )}
 
           {/* ACTION BUTTONS (BOTTOM CENTER) */}
-          {!isTerminal && canApprove && (
-            <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'center', gap: 16, width: '100%', paddingBottom: '40px', flexWrap: 'wrap' }}>
-              <Button
-                type="primary"
-                size="large"
-                onClick={() => handleAction("Approved")}
-                icon={<Icon icon="mdi:check-circle" />}
-                loading={loading}
-                disabled={isHalted || isDocumentUploading || loading}
-                style={{ borderRadius: 8, height: 48, padding: "0 40px", backgroundColor: "#10b981", borderColor: "#10b981", fontSize: 16, fontWeight: '600' }}
-              >
-                Approve (Sales HOD)
-              </Button>
-              <Button
-                danger
-                size="large"
-                onClick={() => handleAction("Rejected")}
-                icon={<Icon icon="mdi:close-circle" />}
-                loading={loading}
-                disabled={isHalted || isDocumentUploading || loading}
-                style={{ borderRadius: 8, height: 48, padding: "0 40px", fontSize: 16, fontWeight: '600' }}
-              >
-                Reject
-              </Button>
-              <Button
-                size="large"
-                onClick={() => confirmLeave(navigate)}
-                icon={<Icon icon="mdi:close" />}
-                style={{ borderRadius: 8, height: 48, padding: "0 40px", fontSize: 16, fontWeight: '600' }}
-              >
-                Cancel
-              </Button>
-            </div>
-          )}
+          <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'center', gap: 16, width: '100%', paddingBottom: '40px', flexWrap: 'wrap' }}>
+            {showApproveActions && (
+              <>
+                <Button
+                  type="primary"
+                  size="large"
+                  onClick={() => handleAction("Approved")}
+                  icon={<Icon icon="mdi:check-circle" />}
+                  loading={loading}
+                  disabled={isHalted || isDocumentUploading || loading}
+                  style={{ borderRadius: 8, height: 48, padding: "0 40px", backgroundColor: "#10b981", borderColor: "#10b981", fontSize: 16, fontWeight: '600' }}
+                >
+                  Approve (Sales HOD)
+                </Button>
+                <Button
+                  danger
+                  size="large"
+                  onClick={() => handleAction("Rejected")}
+                  icon={<Icon icon="mdi:close-circle" />}
+                  loading={loading}
+                  disabled={isHalted || isDocumentUploading || loading}
+                  style={{ borderRadius: 8, height: 48, padding: "0 40px", fontSize: 16, fontWeight: '600' }}
+                >
+                  Reject
+                </Button>
+              </>
+            )}
+            <Button
+              size="large"
+              data-leave disabled={false} onClick={() => confirmLeave(navigate)}
+              icon={<Icon icon="mdi:close" />}
+              style={{ borderRadius: 8, height: 48, padding: "0 40px", fontSize: 16, fontWeight: '600' }}
+            >
+              Cancel
+            </Button>
+          </div>
 
           {/* BOTTOM BUTTON FOR CS UPDATE */}
           {!canApprove && !isMasterMode && (!isSalesSectionLocked) && (
@@ -772,7 +778,7 @@ const HodReviewPage = ({ jobData: initialJobData, user }) => {
               <Button type="primary" size="large" onClick={() => handleAction("Submit")} icon={<Icon icon="mdi:send" />} loading={loading} disabled={isDocumentUploading || loading} style={{ height: 48, padding: "0 40px", borderRadius: 8, fontSize: 16, fontWeight: '600' }}>
                 Submit
               </Button>
-              <Button size="large" onClick={() => confirmLeave(navigate)} icon={<Icon icon="mdi:close" />} style={{ height: 48, padding: "0 40px", borderRadius: 8, fontSize: 16, fontWeight: '600' }}>
+              <Button size="large" data-leave disabled={false} onClick={() => confirmLeave(navigate)} icon={<Icon icon="mdi:close" />} style={{ height: 48, padding: "0 40px", borderRadius: 8, fontSize: 16, fontWeight: '600' }}>
                 Cancel
               </Button>
             </div>

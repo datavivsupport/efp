@@ -12,5 +12,8 @@ export const enterViewOnly = () => {
   };
 };
 
-export const isBlockedByViewOnly = ({ method = "get", url = "" }) =>
+/** A job page is open view-only right now (nothing on it can be changed). */
+export const isViewOnlyOpen = () => openPages > 0;
+
+export const isBlockedByViewOnly =({ method = "get", url = "" }) =>
   openPages > 0 && method.toLowerCase() !== "get" && url.startsWith("/liner/sales-input/");

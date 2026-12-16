@@ -9,6 +9,7 @@ import { isCnfInvolved, normalizeBoolean } from "./utils/formUtils";
 import { buildCommonPayload } from "./utils/payloadBuilders";
 import { validateApprovalAction } from "./utils/approvalValidations";
 import { isWithinUploadLimit } from "./utils/fileSizeLimit";
+import { confirmLeave } from "./utils/confirmAction";
 import { actingRoleFromView, withActingRole } from "./utils/actingRole";
 import UploadButtonWithLimit from "./components/Common/UploadButtonWithLimit";
 import { deleteDocument } from "../../utils/documentApi";
@@ -1875,7 +1876,7 @@ const Approval = () => {
                 <Button size="large" onClick={handleCSBookingSave} icon={<Icon icon="mdi:content-save-outline" />} loading={loading} disabled={isDocumentUploading || loading} style={{ borderRadius: 8, height: 48, padding: "0 40px", fontSize: 16, fontWeight: '600' }}>
                   Save
                 </Button>
-                <Button size="large" onClick={() => navigate("/")} icon={<Icon icon="mdi:close" />} style={{ borderRadius: 8, height: 48, padding: "0 40px", fontSize: 16, fontWeight: '600' }}>
+                <Button size="large" data-leave disabled={false} onClick={() => confirmLeave(navigate)} icon={<Icon icon="mdi:close" />} style={{ borderRadius: 8, height: 48, padding: "0 40px", fontSize: 16, fontWeight: '600' }}>
                   Cancel
                 </Button>
               </div>

@@ -86,6 +86,26 @@ export const isCrossTradeJob = (jobData) =>
   matchJobType((jobData?.job_type || "").toUpperCase(), JOB_TYPE_CONFIG.CROSS_TRADE);
 
 /**
+ * The job is waiting for the CS HOD: CS Team has submitted it (stage 5, or a re-approval at
+ * stage 6 / 7). Read from the backend's pending_with, with the same rule as the dashboard
+ * (liner/dms_dashboard/stages.py _names_cs_hod): it names CS and HOD, and not Sales.
+ */
+export const isWithCsHod = (jobData) => {
+  const text = String(jobData?.pending_with || "").toUpperCase();
+  return /\bCS\b/.test(text) && /\bHOD\b/.test(text) && !text.includes("SALES");
+};
+
+/** Liner / Cross Trade: the CS HOD is optional, so one can be selected or changed while the job is with Accounts. */
+export const hasOptionalCsHod = (jobData) => {
+  const jobTypeUpper = String(jobData?.job_type || "").toUpperCase();
+  return matchJobType(jobTypeUpper, JOB_TYPE_CONFIG.LINER) || matchJobType(jobTypeUpper, JOB_TYPE_CONFIG.CROSS_TRADE);
+};
+
+/** The job is waiting for Accounts (backend pending_with; same test as AccountsUpdate). */
+export const isWithAccounts = (jobData) =>
+  String(jobData?.pending_with || "").toLowerCase().includes("accounts");
+
+/**
  * ─── TERMINAL STATUSES ───────────────────────────────────────────────────────
  * Statuses that mean the job is closed and no further action is possible.
  */

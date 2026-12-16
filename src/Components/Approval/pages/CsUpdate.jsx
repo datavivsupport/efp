@@ -676,7 +676,7 @@ const CsUpdatePage = ({ jobData: initialJobData, user }) => {
     try {
       if (!(await confirmAction("save", setLoading))) return;
       const payload = { ...withCrossTradeCsHod(getCommonPayload(values), values), status: csViewOnly ? (jobData?.status || "draft") : "submitted" };
-      const response = await apiClient.patch(`/liner/sales-input/${id}/`, payload);
+      const response = await apiClient.patch(`/liner/sales-input/${id}/`, withActingRole(payload, ACTING_ROLES.CS_TEAM));
       if (response.data.status === "success" || response.status === 200 || response.status === 201) { message.success(response.data.message || "Job Saved Successfully"); setTimeout(() => navigate("/"), 1500); }
       else { message.error(response.data.message || "Failed to save changes"); }
     } catch (err) { message.error(err.response?.data?.message || "Internal server error"); }
@@ -952,7 +952,7 @@ const CsUpdatePage = ({ jobData: initialJobData, user }) => {
        
                 {!isCrossTrade && !isLiner && (showDocumentUploads || showROBOCForCS) && (
                   <Row gutter={16}>
-                    <Col xs={24} md={6}><Form.Item className={Styles.formLabel} label={<span>Release Order(s){isStage2 && <span style={{ color: "#ff4d4f" }}>*</span>}</span>}><DocUploadField label="Release Order" files={releaseOrderFiles} setFiles={setReleaseOrderFiles} color="blue" onPreview={openPreview} salesInputId={id} category="booking" docType="Release Order" disabled={releaseOrderDisabled} restrictionMessage={releaseOrderRestrictionMessage} isMasterMode={isMasterMode} user={user} isAdmin={isAdmin} /></Form.Item></Col>
+                    <Col xs={24} md={6}><Form.Item className={Styles.formLabel} label={<span>Release Order(s){(isStage2 || isForwarding) && <span style={{ color: "#ff4d4f" }}>*</span>}</span>}><DocUploadField label="Release Order" files={releaseOrderFiles} setFiles={setReleaseOrderFiles} color="blue" onPreview={openPreview} salesInputId={id} category="booking" docType="Release Order" disabled={releaseOrderDisabled} restrictionMessage={releaseOrderRestrictionMessage} isMasterMode={isMasterMode} user={user} isAdmin={isAdmin} /></Form.Item></Col>
                     <Col xs={24} md={6}><Form.Item className={Styles.formLabel} label="BOC Attachment"><DocUploadField label="BOC" files={bocFiles} setFiles={setBocFiles} color="volcano" onPreview={openPreview} salesInputId={id} category="booking" docType="BOC" disabled={bocDisabled} restrictionMessage={bocRestrictionMessage} isMasterMode={isMasterMode} user={user} isAdmin={isAdmin} /></Form.Item></Col>
                   </Row>
                 )}
@@ -960,7 +960,7 @@ const CsUpdatePage = ({ jobData: initialJobData, user }) => {
                 {isLiner && (
                   <Gate title="Release Order & BOC" description="Answer Yes or No for each document. Uploads open when the answer is Yes.">
                     <DocSlot
-                      label={<span>Release Order(s){isStage2 && isROReq && <span style={{ color: "#ff4d4f" }}>*</span>}</span>}
+                      label={<span>Release Order(s){isROReq && <span style={{ color: "#ff4d4f" }}>*</span>}</span>}
                       rule={isROReq ? "required" : "notRequired"}
                       toggle={{ label: "Required?", node: <RequirementSwitch name="is_release_order_required" disabled={isRequirementSelectorLocked} hasFiles={releaseOrderFiles.length > 0} /> }}
                       hint={isROReq && releaseOrderFiles.length > 0 ? YES_LOCKED_HINT : !isROReq ? "Not needed. Choose Yes to upload." : null}
@@ -1193,7 +1193,7 @@ const CsUpdatePage = ({ jobData: initialJobData, user }) => {
                 </>
               )}
               {!jobData?.is_cs_updated && (
-                <Button size="large" onClick={() => confirmLeave(navigate)} icon={<Icon icon="mdi:close" />} style={{ borderRadius: 8, height: 48, padding: "0 40px", fontSize: 16, fontWeight: '600' }}>
+                <Button size="large" data-leave disabled={false} onClick={() => confirmLeave(navigate)} icon={<Icon icon="mdi:close" />} style={{ borderRadius: 8, height: 48, padding: "0 40px", fontSize: 16, fontWeight: '600' }}>
                   Cancel
                 </Button>
               )}
@@ -1207,7 +1207,7 @@ const CsUpdatePage = ({ jobData: initialJobData, user }) => {
               <Button htmlType="submit" size="large" icon={<Icon icon="mdi:content-save-outline" />} loading={loading} disabled={isDocumentUploading || loading} style={{ borderRadius: 8, height: 48, padding: "0 40px", fontSize: 16, fontWeight: '600' }}>
                 Save
               </Button>
-              <Button size="large" onClick={() => confirmLeave(navigate)} icon={<Icon icon="mdi:close" />} style={{ borderRadius: 8, height: 48, padding: "0 40px", fontSize: 16, fontWeight: '600' }}>
+              <Button size="large" data-leave disabled={false} onClick={() => confirmLeave(navigate)} icon={<Icon icon="mdi:close" />} style={{ borderRadius: 8, height: 48, padding: "0 40px", fontSize: 16, fontWeight: '600' }}>
                 Cancel
               </Button>
             </div>
@@ -1221,7 +1221,7 @@ const CsUpdatePage = ({ jobData: initialJobData, user }) => {
                   Save
                 </Button>
               )}
-              <Button size="large" onClick={() => confirmLeave(navigate)} icon={<Icon icon="mdi:close" />} style={{ borderRadius: 8, height: 48, padding: "0 40px", fontSize: 16, fontWeight: '600' }}>
+              <Button size="large" data-leave disabled={false} onClick={() => confirmLeave(navigate)} icon={<Icon icon="mdi:close" />} style={{ borderRadius: 8, height: 48, padding: "0 40px", fontSize: 16, fontWeight: '600' }}>
                 Cancel
               </Button>
             </div>

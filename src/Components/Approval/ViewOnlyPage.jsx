@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { Alert, Button, ConfigProvider } from "antd";
 import { useNavigate } from "react-router";
 import { enterViewOnly } from "../../utils/viewOnly";
+import { OVERVIEW_PATH } from "./utils/confirmAction";
 import Styles from "./ViewOnlyPage.module.css";
 
 // Anything that could change the job. Card headers, tabs and text are not in here, so sections
@@ -10,7 +11,8 @@ const CONTROLS =
   'button, input, textarea, select, label, [role="button"], [role="combobox"], [role="switch"], ' +
   ".ant-select, .ant-picker, .ant-upload, .ant-checkbox-wrapper, .ant-radio-wrapper, .ant-input-number";
 // Document preview buttons, marked data-preview in the pages: the one control that only looks.
-const PREVIEW = "[data-preview]";
+// The page's Cancel, marked data-leave: it only leaves the page, so it stays enabled.
+const PREVIEW = "[data-preview], [data-leave]";
 const TABS = ".ant-tabs-nav";
 const READING_KEYS = ["Tab", "Escape", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"];
 
@@ -61,7 +63,7 @@ const ViewOnlyPage = ({ reason, children }) => {
         showIcon
         title={`View only: ${reason}`}
         action={
-          <Button size="small" onClick={() => navigate("/")}>
+          <Button size="small" onClick={() => navigate(OVERVIEW_PATH)}>
             Back to Dashboard
           </Button>
         }

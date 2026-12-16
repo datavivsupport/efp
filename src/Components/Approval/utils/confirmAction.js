@@ -1,4 +1,5 @@
 import { Modal } from "antd";
+import { isViewOnlyOpen } from "../../../utils/viewOnly";
 
 // Confirmation popups shown before a job action is sent to the server
 const PRESETS = {
@@ -58,7 +59,13 @@ export const confirmAction = (kind, setBusy, overrides = {}) =>
     });
   });
 
-/** Page Cancel button: ask first, then go back to the home page. */
+/** Where a job page's Cancel goes: the Overview tab (Navbar key "/dashboard"). */
+export const OVERVIEW_PATH = "/dashboard";
+
+/**
+ * Page Cancel button: go back to the Overview page. On an editable page ask first; on a
+ * view-only page (ViewOnlyPage) there is nothing to lose, so go straight there.
+ */
 export const confirmLeave = async (navigate) => {
-  if (await confirmAction("cancel")) navigate("/");
+  if (isViewOnlyOpen() || (await confirmAction("cancel"))) navigate(OVERVIEW_PATH);
 };
