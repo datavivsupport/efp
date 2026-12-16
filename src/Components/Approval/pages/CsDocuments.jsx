@@ -379,6 +379,14 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
   const forwardingWithCsTeam = currentStage === "4";
   const forwardingRejectDisabled = isForwarding && !isAdmin && !forwardingWithCsTeam;
   const FORWARDING_REJECT_HINT = "CS Team has approved the documents. Reject opens again when the job comes back to CS Team.";
+  // Forwarding stage 3: the job is with CNF for the Load List. CS's LPO / Invoice step starts when CNF
+  // submits (stage 4), so DOCUMENTS is hidden and Submit is off; the backend refuses the uploads too
+  // (liner/forwarding.py cs_documents_blocked). Booking details, Release Order and BOC stay open.
+  const withCnfForLoadList = isForwarding && currentStage === "3";
+  const WITH_CNF_HINT = "This job is with the CNF Team. LPO, Invoice and other documents open after CNF submits the Load List.";
+  const rejectHint = withCnfForLoadList
+    ? "This job is with the CNF Team. Reject opens when the job comes to CS Team."
+    : FORWARDING_REJECT_HINT;
   const isLiner = initialJob?.job_type === "LINER";
   const loadListLabel = isLiner ? "Customer Load List" : "Load List"; // Liner calls the CNF Load List "Customer Load List" (display only)
   // A completed Liner job (stage 9) has nothing left to approve — CS keeps only Save / Cancel
@@ -662,7 +670,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
       return;
     }
     if (action === "Rejected") {
-      if (forwardingRejectDisabled) { message.warning(FORWARDING_REJECT_HINT); return; }
+      if (forwardingRejectDisabled) { message.warning(rejectHint); return; }
       // Show rejection modal instead of directly rejecting
       setRejectionModalVisible(true);
       setRejectionRemarks("");
@@ -849,6 +857,9 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
           <Form form={form} layout="vertical">
             {savesDetailsOnly && (
               <Alert type="info" showIcon style={{ marginBottom: 12 }} title="This job is with the CS HOD. You can save details only." />
+            )}
+            {withCnfForLoadList && (
+              <Alert type="info" showIcon style={{ marginBottom: 12 }} title={WITH_CNF_HINT} />
             )}
 
             {/* EXPORT DETAILS */}
@@ -1053,7 +1064,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
             )}
 
             {/* DOCUMENTS (ACTIONABLE) — Cross Trade uses the Cross Trade Documents section below */}
-            {!isCrossTrade && !isLiner && <Card className={Styles.card} bordered title={<CardHeader icon="mdi:file-document-outline" title="DOCUMENTS" open={open.documents} onToggle={() => toggle("documents")} />}>
+            {!isCrossTrade && !isLiner && !withCnfForLoadList && <Card className={Styles.card} bordered title={<CardHeader icon="mdi:file-document-outline" title="DOCUMENTS" open={open.documents} onToggle={() => toggle("documents")} />}>
               <div style={{ display: open.documents ? "block" : "none" }}>
                 <Row gutter={[16, 16]}>
                   <Col xs={24} md={12}><Form.Item label={<span>LPO {lpoRequired && <span style={{ color: "#ff4d4f" }}>*</span>}</span>} className={Styles.formLabel}><DocUploadField label="LPO" files={lpoFiles} setFiles={setLpoFiles} salesInputId={id} docType="LPO" category="financial" onPreview={openPreview} savedDocIds={savedDocIds} user={user} isAdmin={isAdmin} additionalFiles={getAdditionalDocs(lpoFiles)} showStatus disabled={!lpoRequired} deleteLocked={lpoInvoiceDeleteLocked} submittedAtStage={4} /></Form.Item></Col>
@@ -1252,12 +1263,12 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
                     onClick={() => handleAction("Approved")}
                     icon={<Icon icon="mdi:check-circle" />}
                     loading={loading}
-                    disabled={savesDetailsOnly || isDocumentUploading || loading}
+                    disabled={savesDetailsOnly || withCnfForLoadList || isDocumentUploading || loading}
                     style={{ borderRadius: 8, height: 48, padding: "0 40px", backgroundColor: "#10b981", borderColor: "#10b981", fontSize: 16, fontWeight: '600' }}
                   >
                     Submit Documents & Approve
                   </Button>
-                  <ScrollSafeTooltip title={forwardingRejectDisabled ? FORWARDING_REJECT_HINT : null}>
+                  <ScrollSafeTooltip title={forwardingRejectDisabled ? rejectHint : null}>
                     <Button
                       danger
                       size="large"
