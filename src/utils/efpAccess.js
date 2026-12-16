@@ -22,3 +22,13 @@ export const withEfpAccess = async (user) => {
 
 /** Job pages open view-only, instead of "Not Authorized", for users without the page's role. */
 export const jobPagesOpenViewOnly = (user) => user?.efp_access?.workflow_roles === true;
+
+/**
+ * Holds the CS HOD role without CS Team: works on the CS HOD page only, so the CS Team pages
+ * (cs-update, cs-documents) send them there. False when the old rules apply to the user.
+ */
+export const isCsHodOnly = (user) => {
+  if (!user?.efp_access?.flags) return false;
+  const held = (user.efp_access.roles || []).map((role) => role?.name);
+  return held.includes("CS HOD") && !held.includes("CS Team");
+};

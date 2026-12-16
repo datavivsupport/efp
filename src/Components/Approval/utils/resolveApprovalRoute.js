@@ -1,5 +1,6 @@
 import { computeUserRoles } from "./roleUtils";
 import { isCrossTradeJob, salesReverifyPath } from "./jobContextUtils";
+import { isCsHodOnly } from "../../../utils/efpAccess";
 
 
 export const resolveApprovalRoute = (jobData, user) => {
@@ -7,6 +8,9 @@ export const resolveApprovalRoute = (jobData, user) => {
   const currentStage = String(jobData?.current_stage || "1");
   const roles        = computeUserRoles(user);
   const isSalesHod = user?.first_name && user?.last_name && jobData?.sales_hod && (user.first_name + " " + user.last_name === jobData.sales_hod);
+  // CS HOD without the CS Team role: the CS HOD page wherever a CS Team page would open
+  const csHodOnly    = isCsHodOnly(user);
+  const csPage       = (page) => `/approval/${id}/${csHodOnly ? "cs-hod-approval" : page}`;
 
   // OTHERS job type — always use the main approval page (no sub-routes)
   if (jobData?.job_type?.toUpperCase() === "OTHERS") {
@@ -27,7 +31,7 @@ export const resolveApprovalRoute = (jobData, user) => {
   // Stage 2 — CS fills the page; Liner stage 3 — same page, opened read-only (other job types keep the old page there)
   const isLinerJob = jobData?.job_type?.toUpperCase() === "LINER";
   if ((currentStage === "2" || (currentStage === "3" && isLinerJob)) && roles.isCS && !isSalesHod) {
-    return `/approval/${id}/cs-update`;
+    return csPage("cs-update");
   }
 
 
@@ -48,7 +52,7 @@ export const resolveApprovalRoute = (jobData, user) => {
 
   // Stage 4 — CS documents
   if ((currentStage === "4"|| currentStage=="6"|| currentStage === "5"|| currentStage === "7"|| currentStage === "9") && roles.isCS && String(user?.id) !== String(jobData?.cs_hod) && !isSalesHod) {
-    return `/approval/${id}/cs-documents`;
+    return csPage("cs-documents");
   }
   // Stage 5 — Assigned CS HOD (ID match)
 
@@ -64,6 +68,10 @@ export const resolveApprovalRoute = (jobData, user) => {
 
   if (roles.isCS && roles.isAdmin && !isSalesHod){
     return `/approval/${id}/cs-documents`;
+  }
+  // Stages with no CS Team page (Forwarding / Cross Trade stage 3)
+  if (csHodOnly && !isSalesHod) {
+    return csPage();
   }
   // No matching new route → fall back to old Approval page
   return null;

@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router";
+import { Navigate, useParams, useNavigate } from "react-router";
 import { useSelector } from "react-redux";
 import { Spin, Result, Button } from "antd";
 import apiClient from "../../api/apiclient";
 import { computeUserRoles } from "./utils/roleUtils";
 import { APPROVAL_ROUTE_CONFIG, viewOnlyReason } from "./approvalRouteConfig";
 import ViewOnlyPage from "./ViewOnlyPage";
+import { isCsHodOnly } from "../../utils/efpAccess";
+
+const CS_TEAM_PAGES = ["cs-update", "cs-documents"];
 
 
 const ProtectedApprovalRoute = ({ routeKey, children }) => {
@@ -16,6 +19,9 @@ const ProtectedApprovalRoute = ({ routeKey, children }) => {
   const [status, setStatus] = useState("loading"); // "loading" | "allowed" | "view-only" | "denied"
   const [reason, setReason] = useState("");
   const [jobData, setJobData] = useState(null);
+
+  // A CS HOD without the CS Team role works on the CS HOD page, also when a link names a CS Team page.
+  const toCsHodPage = CS_TEAM_PAGES.includes(routeKey) && isCsHodOnly(user);
 
   useEffect(() => {
     const verify = async () => {
@@ -55,8 +61,10 @@ const ProtectedApprovalRoute = ({ routeKey, children }) => {
       }
     };
 
-    if (id && user) verify();
-  }, [id, user, routeKey]);
+    if (id && user && !toCsHodPage) verify();
+  }, [id, user, routeKey, toCsHodPage]);
+
+  if (toCsHodPage) return <Navigate to={`/approval/${id}/cs-hod-approval`} replace />;
 
   if (status === "loading") {
     return (
