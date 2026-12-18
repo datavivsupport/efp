@@ -43,7 +43,7 @@ import { computeJobContext, isCrossTradeJob, isJobRejected } from "../utils/jobC
 import { computeSectionLocks, canCSEditPlacement } from "../utils/sectionLocks";
 import { computeCanApprove } from "../utils/canApprove";
 import { mapJobToFormValues, partitionDocuments } from "../utils/formMapper";
-import { normalizeBoolean, yesWhereFilesExist } from "../utils/formUtils";
+import { normalizeBoolean, yesWhereFilesExist, releaseOrderAnswer, releaseOrderFileMissing, RELEASE_ORDER_FILE_MISSING } from "../utils/formUtils";
 import { buildCommonPayload } from "../utils/payloadBuilders";
 import { validateApprovalAction } from "../utils/approvalValidations";
 import { confirmAction, confirmLeave } from "../utils/confirmAction";
@@ -339,6 +339,10 @@ const CsUpdatePage = ({ jobData: initialJobData, user }) => {
 
   // Yes/No requirement switches (and CS HOD) are frozen along with everything else once CS has confirmed
   const isRequirementSelectorLocked = requirementSelectorLockedBase || csViewOnly;
+  // Liner: the Release Order Yes/No is shared with CNF, so it stays open to CS after Verify & Confirm
+  // (stages 2 and 3, while this page still has its Save button).
+  const roOpenAfterVerify = isLiner && csViewOnly && !isTerminal && ["2", "3"].includes(currentStage);
+  const isROSelectorLocked = isRequirementSelectorLocked && !roOpenAfterVerify;
 
   /* ── Form watches ── */
   const isLLReqForm = Form.useWatch("is_load_list_required", form);
@@ -549,7 +553,7 @@ const CsUpdatePage = ({ jobData: initialJobData, user }) => {
 
   /* ── Handlers ── */
   const getCommonPayload = (values) => {
-    return buildCommonPayload(
+    const payload = buildCommonPayload(
       values,
       {
         releaseOrderFiles,
@@ -570,6 +574,7 @@ const CsUpdatePage = ({ jobData: initialJobData, user }) => {
       },
       { remarks, otherCharges, jobData, includeApprovalDetails: true }
     );
+    return isLiner ? { ...payload, ...releaseOrderAnswer(jobData?.is_release_order_required, isROReq) } : payload;
   };
   // Cross Trade only (other job types' payloads unchanged): CS HOD choice from this stage;
   // with CS HOD = No no CS HOD is sent, as on the CS Documents stage.
@@ -668,6 +673,10 @@ const CsUpdatePage = ({ jobData: initialJobData, user }) => {
   const onFinish = async (values) => {
     if (isDocumentUploading) {
       message.warning("Please wait until document upload is complete.");
+      return;
+    }
+    if (isLiner && releaseOrderFileMissing(jobData?.is_release_order_required, isROReq, releaseOrderFiles)) {
+      message.error(RELEASE_ORDER_FILE_MISSING);
       return;
     }
     if (actionThrottleRef.current) return;
@@ -962,7 +971,7 @@ const CsUpdatePage = ({ jobData: initialJobData, user }) => {
                     <DocSlot
                       label={<span>Release Order(s){isROReq && <span style={{ color: "#ff4d4f" }}>*</span>}</span>}
                       rule={isROReq ? "required" : "notRequired"}
-                      toggle={{ label: "Required?", node: <RequirementSwitch name="is_release_order_required" disabled={isRequirementSelectorLocked} hasFiles={releaseOrderFiles.length > 0} /> }}
+                      toggle={{ label: "Required?", node: <RequirementSwitch name="is_release_order_required" disabled={isROSelectorLocked} hasFiles={releaseOrderFiles.length > 0} /> }}
                       hint={isROReq && releaseOrderFiles.length > 0 ? YES_LOCKED_HINT : !isROReq ? "Not needed. Choose Yes to upload." : null}
                     >
                       {(showDocumentUploads || showROBOCForCS)

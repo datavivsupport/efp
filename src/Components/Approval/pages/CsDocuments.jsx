@@ -24,7 +24,7 @@ import { hasOptionalCsHod, isCsDocumentsSubmitted, isCrossTradeJob, isWithCsHod,
 import { confirmAction, confirmLeave } from "../utils/confirmAction";
 import { isWithinUploadLimit } from "../utils/fileSizeLimit";
 import { savedDocIdSet, usesDraftUploads, isRejectedBackToCs, isCsOwnedDoc, lockedDocIdSet } from "../utils/draftDocs";
-import { isCnfInvolved, normalizeBoolean, yesWhereFilesExist } from "../utils/formUtils";
+import { isCnfInvolved, normalizeBoolean, yesWhereFilesExist, releaseOrderAnswer, releaseOrderFileMissing, RELEASE_ORDER_FILE_MISSING } from "../utils/formUtils";
 import { buildTransportationRows } from "../utils/payloadBuilders";
 import { mapJobToFormValues, partitionDocuments } from "../utils/formMapper";
 import { getAdditionalDocs, isMandatoryDocDeleteLocked } from "../utils/additionalDocs";
@@ -455,7 +455,11 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
   const csHodWatched = Form.useWatch("cs_hod", form);
   const csHodFlag = csHodOptional ? csHodForced && !!csHodWatched : csHodForced;
  
-  const isROReqCT = normalizeBoolean(initialJob?.is_release_order_required);
+  // Liner: the Release Order Yes/No is shared with CNF - either team may change it (see releaseOrderAnswer).
+  // Kept in state because this page stays open after Save.
+  const [savedRO, setSavedRO] = useState(initialJob?.is_release_order_required);
+  const roWatched = Form.useWatch("is_release_order_required", form);
+  const isROReqCT = normalizeBoolean(isLiner ? roWatched : undefined, savedRO);
   // Forwarding / Liner: a Release Order deleted after CS HOD / Accounts rejected the job must be
   // uploaded again before CS submits (the backend checks the same). Cross Trade goes back to
   // Booking Details, which has its own check.
@@ -547,13 +551,16 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
 
     // Liner / Cross Trade: a Yes/No slot that already has files opens on Yes (see yesWhereFilesExist)
     const isLinerJob = initialJob.job_type === "LINER";
-    if (isLinerJob) form.setFieldsValue({ ed_selection: initialJob.ed_selection === "YES" });
+    if (isLinerJob) form.setFieldsValue({
+      ed_selection: initialJob.ed_selection === "YES",
+      is_release_order_required: normalizeBoolean(initialJob.is_release_order_required),
+    });
     if (isLinerJob || isCrossTradeJob(initialJob)) {
       form.setFieldsValue(yesWhereFilesExist(docs, {
         is_lpo_required: "lpoFiles",
         is_invoice_required: "invoiceFiles",
         is_pre_alert_required: "preAlertFiles",
-        ...(isLinerJob && { ed_selection: "edFiles" }),
+        ...(isLinerJob && { ed_selection: "edFiles", is_release_order_required: "releaseOrderFiles" }),
         ...(!isLinerJob && {
           is_boc_required: "bocFiles",
           is_agent_debit_credit_required: "agentDebitCreditFiles",
@@ -660,6 +667,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
     is_invoice_required: invoiceToggle,
     is_cs_hod_required: csHodFlag,
     is_pre_alert_required: preAlertToggle,
+    ...releaseOrderAnswer(savedRO, isROReqCT),
     // ED Yes/No only when CS can see the ED slot, so CNF's choice is never overwritten unseen
     ...(!hideCnfDetailsCard && { ed_selection: edToggle ? "YES" : "NO" }),
   } : {});
@@ -784,6 +792,10 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
       message.warning("Please wait until document upload is complete.");
       return;
     }
+    if (isLiner && !savesDetailsOnly && releaseOrderFileMissing(savedRO, isROReqCT, releaseOrderFiles)) {
+      message.error(RELEASE_ORDER_FILE_MISSING);
+      return;
+    }
     if (throttle.current) return;
     throttle.current = true;
     setLoading(true);
@@ -824,6 +836,7 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
       const res = await apiClient.patch(`/liner/sales-input/${id}/`, withActingRole(payload, ACTING_ROLES.CS_TEAM));
       if (res.data.status === "success" || res.status === 200 || res.status === 201) {
         message.success(res.data.message || "Saved successfully");
+        if (isLiner && !savesDetailsOnly) setSavedRO(isROReqCT);
         setSavedDocIds(new Set(Object.values(resolved).flat()
           .filter((f) => !(rejectedToCs && isCsOwnedDoc(f?.doc_type)))
           .map((f) => f?.id).filter(Boolean)));
@@ -1013,12 +1026,12 @@ const CsDocumentsPage = ({ jobData: initialJob, user }) => {
 
 
                 {isLiner && (
-                  <Gate title="Release Order & BOC" description="Release Order and BOC Yes/No are set on the CS Update stage. Uploads open when the answer is Yes.">
+                  <Gate title="Release Order & BOC" description="Release Order Yes/No is shared with the CNF Team. BOC Yes/No is set on the CS Update stage. Uploads open when the answer is Yes.">
                     <DocSlot
                       label={<span>Release Order(s) {isROReqCT && <span style={{ color: "#ff4d4f" }}>*</span>}</span>}
                       rule={isROReqCT ? "required" : "notRequired"}
-                      toggle={{ label: "Required?", node: <RequirementSwitch value={isROReqCT} /> }}
-                      hint={!isROReqCT ? "Not needed." : null}
+                      toggle={{ label: "Required?", node: <RequirementSwitch name="is_release_order_required" disabled={savesDetailsOnly || jobCompleted} hasFiles={releaseOrderFiles.length > 0} /> }}
+                      hint={!isROReqCT ? "Not needed. Choose Yes to upload." : releaseOrderFiles.length ? YES_LOCKED_HINT : null}
                     >
                       <DocUploadField label="Release Order" files={releaseOrderFiles} setFiles={setReleaseOrderFiles} salesInputId={id} docType="Release Order" category="booking" onPreview={openPreview} savedDocIds={savedDocIds} user={user} isAdmin={canEditBookingTechnical} disabled={!isROReqCT} />
                     </DocSlot>

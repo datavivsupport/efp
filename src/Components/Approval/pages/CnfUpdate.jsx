@@ -25,7 +25,7 @@ import { isWithinUploadLimit } from "../utils/fileSizeLimit";
 import { savedDocIdSet } from "../utils/draftDocs";
 import { buildCommonPayload, buildTransportationRows } from "../utils/payloadBuilders";
 import { createRemark, canDeleteRemark } from "../utils/remarksUtils";
-import { isCnfInvolved, normalizeBoolean, yesWhereFilesExist } from "../utils/formUtils";
+import { isCnfInvolved, normalizeBoolean, yesWhereFilesExist, releaseOrderAnswer, releaseOrderFileMissing, RELEASE_ORDER_FILE_MISSING } from "../utils/formUtils";
 import { ACTING_ROLES, withActingRole } from "../utils/actingRole";
 import { DocSlot, RequirementSwitch } from "../components/CrossTrade/CrossTradeDocuments";
 import RejectionReasonBox from "../components/Common/RejectionReasonBox";
@@ -242,7 +242,6 @@ const CnfUpdatePage = ({ jobData: initialJob, user }) => {
   const isStage2or3  = currentStage === "2" || currentStage === "3";
   const isForwarding = initialJob?.job_type === "FORWARDING";
   const isLiner       = initialJob?.job_type === "LINER";
-  const linerRONotRequired = isLiner && !normalizeBoolean(initialJob?.is_release_order_required);
   const hblLabel = isCrossTradeJob(initialJob) ? "BL" : "HBL"; // Cross Trade calls the HBL "BL" (display only; doc_type stays "HBL")
   // A completed Liner job (stage 9) has nothing left to reject — CNF keeps only Save / Cancel
   const isLinerCompleted = isLiner && (currentStage === "9" || isWorkflowCompleted(initialJob));
@@ -301,6 +300,9 @@ const CnfUpdatePage = ({ jobData: initialJob, user }) => {
   const loadListToggle = normalizeBoolean(Form.useWatch("is_load_list_required", form), initialJob?.is_load_list_required ?? true);
   // Liner: Haulier Note gets the same Yes/No (defaults to Yes); No closes the upload. Never gates Submit.
   const haulierNoteToggle = normalizeBoolean(Form.useWatch("is_haulier_note_required", form), initialJob?.is_haulier_note_required ?? true);
+  // Liner: Release Order Yes/No is shared with CS - either team may change it (see releaseOrderAnswer).
+  const savedRO = initialJob?.is_release_order_required;
+  const roToggle = normalizeBoolean(Form.useWatch("is_release_order_required", form), savedRO);
   // Liner: ED Yes/No — null means not yet selected; upload is hidden until a selection is made.
   const edRaw = Form.useWatch("ed_selection", form);
   const edToggle = typeof edRaw === "boolean" ? edRaw : initialJob?.ed_selection === "YES";
@@ -386,6 +388,7 @@ const CnfUpdatePage = ({ jobData: initialJob, user }) => {
       is_load_list_required: normalizeBoolean(initialJob.is_load_list_required, true),
       is_haulier_note_required: normalizeBoolean(initialJob.is_haulier_note_required, true),
       ed_selection: initialJob.ed_selection === "YES",
+      is_release_order_required: normalizeBoolean(initialJob.is_release_order_required),
     });
 
     if (initialJob.documents) {
@@ -410,6 +413,7 @@ const CnfUpdatePage = ({ jobData: initialJob, user }) => {
       if (isLiner) form.setFieldsValue(yesWhereFilesExist(docs, {
         is_haulier_note_required: "haulierNoteFiles",
         is_load_list_required: "loadListFiles",
+        is_release_order_required: "releaseOrderFiles",
         ed_selection: "edFiles",
       }));
     }
@@ -571,6 +575,11 @@ const CnfUpdatePage = ({ jobData: initialJob, user }) => {
       }
     }
 
+    if (isLiner && action === "Approved" && releaseOrderFileMissing(savedRO, roToggle, releaseOrderFiles)) {
+      message.error(RELEASE_ORDER_FILE_MISSING);
+      return;
+    }
+
     throttle.current = true;
     setLoading(true);
     try {
@@ -604,6 +613,7 @@ const CnfUpdatePage = ({ jobData: initialJob, user }) => {
           resolvedDocs,
           { remarks, otherCharges, jobData: initialJob, includeApprovalDetails: true }
         ),
+        ...(isLiner && releaseOrderAnswer(savedRO, roToggle)),
         // Liner ED Yes/No - buildCommonPayload does not carry it, so without this a Submit
         // left ed_selection unsaved and the page showed No again on reopening. Same as Save.
         ...(isLiner && !mandatoryDocsLocked && { ed_selection: edToggle ? "YES" : "NO" }),
@@ -668,6 +678,10 @@ const CnfUpdatePage = ({ jobData: initialJob, user }) => {
       message.warning("Please wait until document upload is complete.");
       return;
     }
+    if (isLiner && releaseOrderFileMissing(savedRO, roToggle, releaseOrderFiles)) {
+      message.error(RELEASE_ORDER_FILE_MISSING);
+      return;
+    }
     if (throttle.current) return;
     throttle.current = true;
     setLoading(true);
@@ -677,7 +691,7 @@ const CnfUpdatePage = ({ jobData: initialJob, user }) => {
       // (Date/Time, Pickup/Delivery, Remarks) actually persist on plain Save.
       if (canUpdateTransportation || isCNF) {
         const values = form.getFieldsValue();
-        const payload = buildCommonPayload(
+        const commonPayload = buildCommonPayload(
           values,
           {
             releaseOrderFiles,
@@ -698,6 +712,7 @@ const CnfUpdatePage = ({ jobData: initialJob, user }) => {
           },
           { remarks, otherCharges, jobData: initialJob, includeApprovalDetails: false }
         );
+        const payload = { ...commonPayload, ...(isLiner && releaseOrderAnswer(savedRO, roToggle)) };
 
         // Saved as CNF Team: a user who is also Sales HOD is otherwise read-only here.
         await apiClient.patch(`/liner/sales-input/${id}/`, withActingRole(payload, ACTING_ROLES.CNF_TEAM));
@@ -967,12 +982,23 @@ const CnfUpdatePage = ({ jobData: initialJob, user }) => {
                 <Col xs={24} md={24}><Form.Item className={Styles.formLabel} label="Booking Remarks" name="booking_remarks"><TextArea placeholder="Booking Remarks" disabled variant="filled" autoSize={{ minRows: 2 }} /></Form.Item></Col>
               </Row>
               <Row gutter={[16, 16]} style={{ marginTop: 12 }}>
-                <Col xs={24} md={12}><Form.Item label="Release Order(s)" className={Styles.formLabel}>
-                  {/* Liner only: CNF may upload Release Orders at any stage, gated by the Yes/No. Other job types stay read-only. */}
-                  {isLiner
-                    ? <DocUploadField label="Release Order" files={releaseOrderFiles} setFiles={setReleaseOrderFiles} color="blue" onPreview={openPreview} salesInputId={id} docType="Release Order" category="booking" user={user} isAdmin={isAdmin} deleteLocked savedDocIds={savedDocIds} disabled={linerRONotRequired} restrictionMessage={linerRONotRequired ? "Release Order upload is disabled until the requirement is turned on." : null} />
-                    : <FileChipList files={releaseOrderFiles} onPreview={(i) => openPreview(releaseOrderFiles, i)} user={user} isAdmin={isAdmin} disabled />}
-                </Form.Item></Col>
+                <Col xs={24} md={12}>
+                  {/* Liner only: CNF sees the Yes/No CS saved, may change it, and uploads when it is Yes. Other job types stay read-only. */}
+                  {isLiner ? (
+                    <DocSlot
+                      label="Release Order(s)"
+                      rule={roToggle ? "required" : "notRequired"}
+                      toggle={{ label: "Required?", node: <RequirementSwitch name="is_release_order_required" disabled={cnfNoRole || cnfUploadLocked} hasFiles={releaseOrderFiles.length > 0} /> }}
+                      hint={!roToggle ? "Not needed. Choose Yes to upload." : releaseOrderFiles.length ? "Delete the file first to choose No." : null}
+                    >
+                      <DocUploadField label="Release Order" files={releaseOrderFiles} setFiles={setReleaseOrderFiles} color="blue" onPreview={openPreview} salesInputId={id} docType="Release Order" category="booking" user={user} isAdmin={isAdmin} deleteLocked savedDocIds={savedDocIds} disabled={!roToggle} />
+                    </DocSlot>
+                  ) : (
+                    <Form.Item label="Release Order(s)" className={Styles.formLabel}>
+                      <FileChipList files={releaseOrderFiles} onPreview={(i) => openPreview(releaseOrderFiles, i)} user={user} isAdmin={isAdmin} disabled />
+                    </Form.Item>
+                  )}
+                </Col>
                 <Col xs={24} md={12}><Form.Item label="BOC Attachment" className={Styles.formLabel}><FileChipList files={bocFiles} onPreview={(i) => openPreview(bocFiles, i)} user={user} isAdmin={isAdmin} disabled /></Form.Item></Col>
               </Row>
             </div>
