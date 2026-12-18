@@ -545,6 +545,14 @@ const CnfUpdatePage = ({ jobData: initialJob, user }) => {
     };
   };
 
+  // Liner: CNF may change Actual ETA. Sent only when changed (null when cleared), so a page
+  // left open does not overwrite a newer date from CS.
+  const actualEtaAnswer = (values) => {
+    const saved = initialJob?.vsl_latest_eta ? dayjs(initialJob.vsl_latest_eta).format("YYYY-MM-DD") : null;
+    const current = values.vsl_latest_eta ? dayjs(values.vsl_latest_eta).format("YYYY-MM-DD") : null;
+    return { vsl_latest_eta: current === saved ? undefined : current };
+  };
+
   const handleAction = async (action) => {
     if (isDocumentUploading) {
       message.warning("Please wait until document upload is complete.");
@@ -614,6 +622,7 @@ const CnfUpdatePage = ({ jobData: initialJob, user }) => {
           { remarks, otherCharges, jobData: initialJob, includeApprovalDetails: true }
         ),
         ...(isLiner && releaseOrderAnswer(savedRO, roToggle)),
+        ...(isLiner && actualEtaAnswer(values)),
         // Liner ED Yes/No - buildCommonPayload does not carry it, so without this a Submit
         // left ed_selection unsaved and the page showed No again on reopening. Same as Save.
         ...(isLiner && !mandatoryDocsLocked && { ed_selection: edToggle ? "YES" : "NO" }),
@@ -712,7 +721,11 @@ const CnfUpdatePage = ({ jobData: initialJob, user }) => {
           },
           { remarks, otherCharges, jobData: initialJob, includeApprovalDetails: false }
         );
-        const payload = { ...commonPayload, ...(isLiner && releaseOrderAnswer(savedRO, roToggle)) };
+        const payload = {
+          ...commonPayload,
+          ...(isLiner && releaseOrderAnswer(savedRO, roToggle)),
+          ...(isLiner && actualEtaAnswer(values)),
+        };
 
         // Saved as CNF Team: a user who is also Sales HOD is otherwise read-only here.
         await apiClient.patch(`/liner/sales-input/${id}/`, withActingRole(payload, ACTING_ROLES.CNF_TEAM));
@@ -972,7 +985,7 @@ const CnfUpdatePage = ({ jobData: initialJob, user }) => {
                 <Col xs={24} md={6}><Form.Item className={Styles.formLabel} label="Vessel ETA Date" name="vessel_eta"><DatePicker placeholder="DD-MM-YYYY" style={{ width: "100%" }} disabled format="DD-MM-YYYY" /></Form.Item></Col>
                 
                 <Col xs={24} md={6}><Form.Item className={Styles.formLabel} label="Release ETA" name="vsl_initial_eta"><DatePicker placeholder="DD-MM-YYYY" style={{ width: "100%" }} disabled format="DD-MM-YYYY" /></Form.Item></Col>
-                <Col xs={24} md={6}><Form.Item className={Styles.formLabel} label={isLiner ? "Actual ETA" : "Latest ETA"} name="vsl_latest_eta"><DatePicker placeholder="DD-MM-YYYY" style={{ width: "100%" }} disabled format="DD-MM-YYYY" /></Form.Item></Col>
+                <Col xs={24} md={6}><Form.Item className={Styles.formLabel} label={isLiner ? "Actual ETA" : "Latest ETA"} name="vsl_latest_eta"><DatePicker placeholder="DD-MM-YYYY" style={{ width: "100%" }} disabled={!isLiner || cnfNoRole || cnfUploadLocked} format="DD-MM-YYYY" /></Form.Item></Col>
                 <Col xs={24} md={6}><Form.Item className={Styles.formLabel} label="ETD" name="vsl_etd"><DatePicker placeholder="DD-MM-YYYY" style={{ width: "100%" }} disabled format="DD-MM-YYYY" /></Form.Item></Col>
                 <Col xs={24} md={6}><Form.Item className={Styles.formLabel} label="POD ETA" name="pod_eta"><DatePicker placeholder="DD-MM-YYYY" style={{ width: "100%" }} disabled format="DD-MM-YYYY" /></Form.Item></Col>
 
