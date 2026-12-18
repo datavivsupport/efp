@@ -1362,6 +1362,7 @@ const SalesInput = () => {
                       className={Styles.formLabel}
                       label="Phone"
                       name="phone_no"
+                      rules={[{ required: !isOthers, whitespace: true, message: "Required" }]}
                     >
                       <Input placeholder="Phone Number" disabled={isReadOnly} />
                     </Form.Item>
